@@ -8,7 +8,34 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased">
-  <div class="max-w-4xl mx-auto px-4 py-8 space-y-8">
+
+  <!-- Passcode Lock Screen -->
+  <div id="lock-screen" class="min-h-screen flex items-center justify-center px-4">
+    <div class="w-full max-w-sm rounded-2xl bg-slate-900 border border-slate-800 p-6 space-y-4 shadow-xl">
+      <div>
+        <h1 class="text-xl font-bold text-white">Class of 2030 Hub</h1>
+        <p class="text-xs text-slate-400 mt-1">Enter the class passcode to view schedules and resources.</p>
+      </div>
+      <form id="passcode-form" class="space-y-3">
+        <input 
+          type="password" 
+          id="passcode-input" 
+          placeholder="Class passcode" 
+          required
+          class="w-full px-3.5 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-indigo-500"
+        />
+        <p id="passcode-error" class="hidden text-xs text-rose-400">Incorrect passcode. Check Discord for the class code.</p>
+        <button 
+          type="submit" 
+          class="w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-medium text-white transition">
+          Unlock Hub
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main Dashboard (Hidden until unlocked) -->
+  <div id="dashboard-content" class="hidden max-w-4xl mx-auto px-4 py-8 space-y-8">
     
     <!-- Header -->
     <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-4">
@@ -16,7 +43,7 @@
         <h1 class="text-2xl font-bold tracking-tight text-white">Class of 2030 Hub</h1>
         <p class="text-sm text-slate-400">Schedules, exam countdowns, and verified block resources</p>
       </div>
-      <a href="#YOUR_DISCORD_LINK" id="discord-btn" target="_blank" class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-medium transition">
+      <a href="#https://discord.gg/vTsTADHYe" id="discord-btn" target="_blank" class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-medium transition">
         Open Class Discord
       </a>
     </header>
@@ -39,11 +66,45 @@
   </div>
 
   <script>
+    // CHANGE THIS TO YOUR CLASS PASSCODE
+    const CLASS_PASSCODE = 'unrmed2030isthebestclass';
+    const STORAGE_KEY = 'class_hub_unlocked_v1';
+
     const SHEET_URLS = {
       banner: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vS2bRT4RVNbz1wKT8a-cIaUlFMSnuT1a75QKyMnSCmIxJXl-Al9Ly5yJSLm_TZM07KiWL_xeLdozuGe/pub?gid=0&single=true&output=csv',
       countdowns: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vS2bRT4RVNbz1wKT8a-cIaUlFMSnuT1a75QKyMnSCmIxJXl-Al9Ly5yJSLm_TZM07KiWL_xeLdozuGe/pub?gid=1427896368&single=true&output=csv',
       links: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vS2bRT4RVNbz1wKT8a-cIaUlFMSnuT1a75QKyMnSCmIxJXl-Al9Ly5yJSLm_TZM07KiWL_xeLdozuGe/pub?gid=372714623&single=true&output=csv'
     };
+
+    const lockScreen = document.getElementById('lock-screen');
+    const dashboardContent = document.getElementById('dashboard-content');
+    const passcodeForm = document.getElementById('passcode-form');
+    const passcodeInput = document.getElementById('passcode-input');
+    const passcodeError = document.getElementById('passcode-error');
+
+    function unlockDashboard() {
+      lockScreen.classList.add('hidden');
+      dashboardContent.classList.remove('hidden');
+      initDashboard();
+    }
+
+    // Check if already unlocked on this device
+    if (localStorage.getItem(STORAGE_KEY) === CLASS_PASSCODE) {
+      unlockDashboard();
+    }
+
+    passcodeForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (passcodeInput.value.trim() === CLASS_PASSCODE) {
+        localStorage.setItem(STORAGE_KEY, CLASS_PASSCODE);
+        passcodeError.classList.add('hidden');
+        unlockDashboard();
+      } else {
+        passcodeError.classList.remove('hidden');
+        passcodeInput.value = '';
+        passcodeInput.focus();
+      }
+    });
 
     function fetchCSV(url) {
       return new Promise((resolve) => {
@@ -93,8 +154,6 @@
           </a>`;
       });
     }
-
-    initDashboard();
   </script>
 </body>
 </html>
