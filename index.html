@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Class Hub | Single Source of Truth</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased">
+  <div class="max-w-4xl mx-auto px-4 py-8 space-y-8">
+    
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-4">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight text-white">Class of 2030 Hub</h1>
+        <p class="text-sm text-slate-400">Schedules, exam countdowns, and verified block resources</p>
+      </div>
+      <a href="#YOUR_DISCORD_LINK" id="discord-btn" target="_blank" class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-medium transition">
+        Open Class Discord
+      </a>
+    </header>
+
+    <!-- Dynamic Alert Banner -->
+    <div id="alert-banner" class="hidden rounded-xl bg-amber-500/10 border border-amber-500/30 p-4 text-amber-200 text-sm"></div>
+
+    <!-- Exam Countdowns -->
+    <section>
+      <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">Upcoming Milestones</h2>
+      <div id="countdown-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- Quick Links -->
+    <section>
+      <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">Quick Links</h2>
+      <div id="links-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3"></div>
+    </section>
+
+  </div>
+
+  <script>
+    const SHEET_URLS = {
+      banner: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vS2bRT4RVNbz1wKT8a-cIaUlFMSnuT1a75QKyMnSCmIxJXl-Al9Ly5yJSLm_TZM07KiWL_xeLdozuGe/pub?gid=0&single=true&output=csv',
+      countdowns: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vS2bRT4RVNbz1wKT8a-cIaUlFMSnuT1a75QKyMnSCmIxJXl-Al9Ly5yJSLm_TZM07KiWL_xeLdozuGe/pub?gid=1427896368&single=true&output=csv',
+      links: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vS2bRT4RVNbz1wKT8a-cIaUlFMSnuT1a75QKyMnSCmIxJXl-Al9Ly5yJSLm_TZM07KiWL_xeLdozuGe/pub?gid=372714623&single=true&output=csv'
+    };
+
+    function fetchCSV(url) {
+      return new Promise((resolve) => {
+        Papa.parse(url, {
+          download: true,
+          header: true,
+          skipEmptyLines: true,
+          complete: (results) => resolve(results.data)
+        });
+      });
+    }
+
+    async function initDashboard() {
+      // 1. Load Banner
+      const bannerData = await fetchCSV(SHEET_URLS.banner);
+      const activeBanner = bannerData.find(row => row.Active?.trim().toUpperCase() === 'TRUE');
+      if (activeBanner && activeBanner.Message) {
+        const el = document.getElementById('alert-banner');
+        el.innerHTML = `<strong class="font-semibold">Update:</strong> ${activeBanner.Message} ` +
+          (activeBanner.Link_URL ? `<a href="${activeBanner.Link_URL}" target="_blank" class="underline ml-1 font-medium">${activeBanner.Link_Text || 'Details →'}</a>` : '');
+        el.classList.remove('hidden');
+      }
+
+      // 2. Load Countdowns
+      const countdowns = await fetchCSV(SHEET_URLS.countdowns);
+      const cdGrid = document.getElementById('countdown-grid');
+      countdowns.filter(c => c.Title && c.Date_ISO).forEach(item => {
+        const diffDays = Math.ceil((new Date(item.Date_ISO) - new Date()) / (1000 * 60 * 60 * 24));
+        const badge = diffDays > 0 ? `${diffDays} days left` : diffDays === 0 ? 'Today' : 'Completed';
+        cdGrid.innerHTML += `
+          <div class="rounded-xl bg-slate-900 border border-slate-800 p-4">
+            <div class="text-xs text-indigo-400 font-medium">${badge}</div>
+            <div class="text-lg font-semibold text-white mt-1">${item.Title}</div>
+            <div class="text-xs text-slate-400 mt-1">${item.Location || ''}</div>
+          </div>`;
+      });
+
+      // 3. Load Quick Links
+      const links = await fetchCSV(SHEET_URLS.links);
+      const linksGrid = document.getElementById('links-grid');
+      links.filter(l => l.Title && l.URL).forEach(link => {
+        linksGrid.innerHTML += `
+          <a href="${link.URL}" target="_blank" class="block rounded-xl bg-slate-900 hover:bg-slate-800/80 border border-slate-800 p-4 transition">
+            <div class="text-xs text-slate-400">${link.Category || 'Resource'}</div>
+            <div class="font-semibold text-white mt-0.5">${link.Title}</div>
+            <div class="text-xs text-slate-400 mt-1 line-clamp-2">${link.Description || ''}</div>
+          </a>`;
+      });
+    }
+
+    initDashboard();
+  </script>
+</body>
+</html>
