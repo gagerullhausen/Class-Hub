@@ -6,12 +6,53 @@
   <title>Class Hub | Single Source of Truth</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <style>
+    /* Deep winter night gradient with subtle evergreen & cranberry glow */
+    .christmas-bg {
+      background:
+        radial-gradient(circle at 15% 15%, rgba(16, 185, 129, 0.14), transparent 40%),
+        radial-gradient(circle at 85% 20%, rgba(225, 29, 72, 0.13), transparent 42%),
+        radial-gradient(circle at 50% 90%, rgba(245, 158, 11, 0.08), transparent 45%),
+        linear-gradient(180deg, #040b14 0%, #07131f 50%, #050a12 100%);
+    }
+
+    /* Gentle falling snowflakes */
+    .snowflake {
+      position: fixed;
+      top: -10px;
+      color: rgba(255, 255, 255, 0.65);
+      user-select: none;
+      pointer-events: none;
+      z-index: 0;
+      animation: fall linear infinite;
+    }
+
+    @keyframes fall {
+      0% {
+        transform: translateY(-10vh) translateX(0px) rotate(0deg);
+        opacity: 0;
+      }
+      10% {
+        opacity: 0.75;
+      }
+      90% {
+        opacity: 0.65;
+      }
+      100% {
+        transform: translateY(108vh) translateX(25px) rotate(360deg);
+        opacity: 0;
+      }
+    }
+  </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased">
+<body class="christmas-bg text-slate-100 min-h-screen font-sans antialiased relative overflow-x-hidden">
+
+  <!-- Snowfall Container -->
+  <div id="snow-container" class="fixed inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden="true"></div>
 
   <!-- Passcode Lock Screen -->
-  <div id="lock-screen" class="min-h-screen flex items-center justify-center px-4">
-    <div class="w-full max-w-sm rounded-2xl bg-slate-900 border border-slate-800 p-6 space-y-4 shadow-xl">
+  <div id="lock-screen" class="relative z-10 min-h-screen flex items-center justify-center px-4">
+    <div class="w-full max-w-sm rounded-2xl bg-slate-900/80 backdrop-blur-md border border-slate-800 p-6 space-y-4 shadow-xl">
       <div>
         <h1 class="text-xl font-bold text-white">Class of 2030 Hub</h1>
         <p class="text-xs text-slate-400 mt-1">Enter the class passcode to view schedules and resources.</p>
@@ -22,12 +63,12 @@
           id="passcode-input" 
           placeholder="Class passcode" 
           required
-          class="w-full px-3.5 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-indigo-500"
+          class="w-full px-3.5 py-2.5 rounded-lg bg-slate-950/90 border border-slate-700 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500"
         />
         <p id="passcode-error" class="hidden text-xs text-rose-400">Incorrect passcode. Check Discord for the class code.</p>
         <button 
           type="submit" 
-          class="w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-medium text-white transition">
+          class="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-medium text-white transition">
           Unlock Hub
         </button>
       </form>
@@ -35,10 +76,10 @@
   </div>
 
   <!-- Main Dashboard (Hidden until unlocked) -->
-  <div id="dashboard-content" class="hidden max-w-4xl mx-auto px-4 py-8 space-y-8">
+  <div id="dashboard-content" class="relative z-10 hidden max-w-4xl mx-auto px-4 py-8 space-y-8">
     
     <!-- Header -->
-    <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-4">
+    <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800/80 pb-4">
       <div>
         <h1 class="text-2xl font-bold tracking-tight text-white">Class of 2030 Hub</h1>
         <p class="text-sm text-slate-400">Schedules, exam countdowns, and verified block resources</p>
@@ -46,7 +87,7 @@
     </header>
 
     <!-- Dynamic Alert Banner -->
-    <div id="alert-banner" class="hidden rounded-xl bg-amber-500/10 border border-amber-500/30 p-4 text-amber-200 text-sm"></div>
+    <div id="alert-banner" class="hidden rounded-xl bg-amber-500/15 backdrop-blur-md border border-amber-500/30 p-4 text-amber-200 text-sm"></div>
 
     <!-- Exam Countdowns -->
     <section>
@@ -131,8 +172,8 @@
         const diffDays = Math.ceil((new Date(item.Date_ISO) - new Date()) / (1000 * 60 * 60 * 24));
         const badge = diffDays > 0 ? `${diffDays} days left` : diffDays === 0 ? 'Today' : 'Completed';
         cdGrid.innerHTML += `
-          <div class="rounded-xl bg-slate-900 border border-slate-800 p-4">
-            <div class="text-xs text-indigo-400 font-medium">${badge}</div>
+          <div class="rounded-xl bg-slate-900/75 backdrop-blur-md border border-slate-800/90 p-4">
+            <div class="text-xs text-emerald-400 font-medium">${badge}</div>
             <div class="text-lg font-semibold text-white mt-1">${item.Title}</div>
             <div class="text-xs text-slate-400 mt-1">${item.Location || ''}</div>
           </div>`;
@@ -143,13 +184,32 @@
       const linksGrid = document.getElementById('links-grid');
       links.filter(l => l.Title && l.URL).forEach(link => {
         linksGrid.innerHTML += `
-          <a href="${link.URL}" target="_blank" class="block rounded-xl bg-slate-900 hover:bg-slate-800/80 border border-slate-800 p-4 transition">
-            <div class="text-xs text-slate-400">${link.Category || 'Resource'}</div>
+          <a href="${link.URL}" target="_blank" class="block rounded-xl bg-slate-900/75 backdrop-blur-md hover:bg-slate-800/85 border border-slate-800/90 p-4 transition">
+            <div class="text-xs text-rose-400/90">${link.Category || 'Resource'}</div>
             <div class="font-semibold text-white mt-0.5">${link.Title}</div>
             <div class="text-xs text-slate-400 mt-1 line-clamp-2">${link.Description || ''}</div>
           </a>`;
       });
     }
+
+    // Generate subtle snowfall
+    (function createSnow() {
+      const container = document.getElementById('snow-container');
+      const flakes = ['❄', '❅', '•'];
+      const count = 32;
+
+      for (let i = 0; i < count; i++) {
+        const flake = document.createElement('div');
+        flake.className = 'snowflake';
+        flake.textContent = flakes[Math.floor(Math.random() * flakes.length)];
+        flake.style.left = Math.random() * 100 + 'vw';
+        flake.style.fontSize = (Math.random() * 10 + 8) + 'px';
+        flake.style.animationDuration = (Math.random() * 10 + 10) + 's';
+        flake.style.animationDelay = (Math.random() * 10) + 's';
+        container.appendChild(flake);
+      }
+    })();
   </script>
+
 </body>
 </html>
