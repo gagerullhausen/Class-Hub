@@ -130,6 +130,10 @@
       font-weight: 600;
     }
 
+    .toggle-btn {
+      border-style: dashed;
+    }
+
     /* Announcements */
     #announcements-container {
       display: flex;
@@ -159,8 +163,8 @@
       white-space: nowrap;
     }
 
-    /* Grids */
-        .card-grid {
+    /* Horizontally scrolling rows */
+    .card-grid {
       display: flex;
       gap: 14px;
       overflow-x: auto;
@@ -187,6 +191,20 @@
       border-radius: 12px;
       padding: 16px;
       transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    /* Countdown cards: color is set per card via --tone / --tone-soft */
+    .countdown-card {
+      border-left: 4px solid var(--tone, var(--border));
+    }
+
+    .countdown-card .days-badge {
+      color: var(--tone, var(--accent));
+      background: var(--tone-soft, var(--accent-soft));
+    }
+
+    .countdown-card.is-past {
+      opacity: 0.6;
     }
 
     .quick-link-card {
@@ -254,7 +272,7 @@
     <div id="hub-banner"></div>
 
     <header>
-      <h1>Class of 2030 Hub V2</h1>
+      <h1>Class of 2030 Hub</h1>
       <p>Centralized schedules, deadlines, announcements, and class resources</p>
     </header>
 
@@ -275,6 +293,7 @@
           <button class="filter-btn" data-filter="exams">Exams</button>
           <button class="filter-btn" data-filter="quizzes">Quizzes</button>
           <button class="filter-btn" data-filter="flipped">Flipped / Prep</button>
+          <button class="filter-btn toggle-btn" id="toggle-completed" aria-pressed="false">Show completed</button>
         </div>
       </div>
       <div id="countdown-grid" class="card-grid">
@@ -294,6 +313,10 @@
 
   <script>
     const SPREADSHEET_ID = "1ec2anOrG8niRS4IMXiYIF7E39JDP9torrEuur3i8e9o";
+
+    // Events this many days away (or more) are fully green.
+    // Color blends green -> yellow -> red as the date gets closer; today is red.
+    const COLOR_FULL_DAYS = 21;
 
     function sheetUrl(name) {
       return `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(name)}`;
@@ -484,19 +507,39 @@
       return "exams";
     }
 
+    function startOfDay(d) {
+      return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    }
+
+    // Whole calendar days between today and the event (0 = today)
+    function calendarDaysUntil(eventDate, now) {
+      return Math.round((startOfDay(eventDate) - startOfDay(now)) / 86400000);
+    }
+
+    // Green (far away) -> yellow -> red (today)
+    function toneForDays(days) {
+      const t = Math.min(Math.max(days / COLOR_FULL_DAYS, 0), 1);
+      const hue = Math.round(120 * t);
+      return {
+        tone: `hsl(${hue}, 80%, 58%)`,
+        soft: `hsla(${hue}, 80%, 58%, 0.16)`
+      };
+    }
+
     let allEvents = [];
+    let currentFilter = "all";
+    let showCompleted = false;
 
     async function loadCountdowns() {
       const grid = document.getElementById("countdown-grid");
       try {
         const rows = await fetchSheetRows(SHEETS.countdowns);
-        const now = new Date();
 
         allEvents = rows
           .slice(1)
           .map(([title, dateISO, location]) => {
             const dateObj = parseDateISOEntry(dateISO);
-            if (!title || !dateObj || dateObj < now) return null;
+            if (!title || !dateObj) return null;
             return {
               title,
               dateObj,
@@ -504,10 +547,9 @@
               category: inferCategory(title)
             };
           })
-          .filter(Boolean)
-          .sort((a, b) => a.dateObj - b.dateObj);
+          .filter(Boolean);
 
-        renderCountdowns("all");
+        renderCountdowns();
       } catch (err) {
         console.error("Countdowns load error:", err);
         if (grid) {
@@ -516,47 +558,87 @@
       }
     }
 
-    function renderCountdowns(filter = "all") {
-      const grid = document.getElementById("countdown-grid");
-      const countLabel = document.getElementById("upcoming-count");
-      if (!grid) return;
+    function countdownCardHTML(ev, now, isPast) {
+      const dateFormatted = ev.dateObj.toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric"
+      });
+      const timeFormatted = ev.dateObj.toLocaleTimeString("en-US", {
+        hour: "numeric",
+        minute: "2-digit"
+      });
 
-      const filtered = filter === "all"
-        ? allEvents
-        : allEvents.filter(ev => ev.category === filter);
+      let badgeText;
+      let styleAttr = "";
 
-      if (countLabel) {
-        countLabel.textContent = `${filtered.length} upcoming`;
+      if (isPast) {
+        badgeText = "Completed";
+        styleAttr = ` style="--tone: var(--muted); --tone-soft: rgba(148, 163, 184, 0.14);"`;
+      } else {
+        const days = calendarDaysUntil(ev.dateObj, now);
+        const { tone, soft } = toneForDays(days);
+        badgeText = days === 0 ? "Today" : `${days} ${days === 1 ? "day" : "days"} left`;
+        styleAttr = ` style="--tone: ${tone}; --tone-soft: ${soft};"`;
       }
 
-      if (filtered.length === 0) {
-        grid.innerHTML = `<div class="empty-state">No upcoming events in this category.</div>`;
+      return `
+        <div class="countdown-card${isPast ? " is-past" : ""}"${styleAttr}>
+          <div class="days-badge">${badgeText}</div>
+          <div class="event-title">${escapeHTML(ev.title)}</div>
+          ${ev.location ? `<div class="event-location">${escapeHTML(ev.location)}</div>` : ""}
+          <div class="event-time">${dateFormatted} &bull; ${timeFormatted}</div>
+        </div>
+      `;
+    }
+
+    function renderCountdowns() {
+      const grid = document.getElementById("countdown-grid");
+      const countLabel = document.getElementById("upcoming-count");
+      const toggleBtn = document.getElementById("toggle-completed");
+      if (!grid) return;
+
+      const now = new Date();
+      const filtered = currentFilter === "all"
+        ? allEvents
+        : allEvents.filter(ev => ev.category === currentFilter);
+
+      const upcoming = filtered
+        .filter(ev => ev.dateObj >= now)
+        .sort((a, b) => a.dateObj - b.dateObj);
+
+      // Most recently completed first
+      const past = filtered
+        .filter(ev => ev.dateObj < now)
+        .sort((a, b) => b.dateObj - a.dateObj);
+
+      if (countLabel) {
+        countLabel.textContent = showCompleted && past.length
+          ? `${upcoming.length} upcoming, ${past.length} completed`
+          : `${upcoming.length} upcoming`;
+      }
+
+      if (toggleBtn) {
+        toggleBtn.textContent = showCompleted
+          ? "Hide completed"
+          : `Show completed (${past.length})`;
+        toggleBtn.classList.toggle("active", showCompleted);
+        toggleBtn.setAttribute("aria-pressed", String(showCompleted));
+      }
+
+      const cards = [
+        ...upcoming.map(ev => countdownCardHTML(ev, now, false)),
+        ...(showCompleted ? past.map(ev => countdownCardHTML(ev, now, true)) : [])
+      ];
+
+      if (cards.length === 0) {
+        const hint = past.length && !showCompleted
+          ? " Use &ldquo;Show completed&rdquo; to see past ones."
+          : "";
+        grid.innerHTML = `<div class="empty-state">No upcoming events in this category.${hint}</div>`;
         return;
       }
 
-      const now = new Date();
-      grid.innerHTML = filtered
-        .map(ev => {
-          const diffDays = Math.max(0, Math.ceil((ev.dateObj - now) / (1000 * 60 * 60 * 24)));
-          const dateFormatted = ev.dateObj.toLocaleDateString("en-US", {
-            month: "short",
-            day: "numeric"
-          });
-          const timeFormatted = ev.dateObj.toLocaleTimeString("en-US", {
-            hour: "numeric",
-            minute: "2-digit"
-          });
-
-          return `
-            <div class="countdown-card">
-              <div class="days-badge">${diffDays} ${diffDays === 1 ? "day" : "days"} left</div>
-              <div class="event-title">${escapeHTML(ev.title)}</div>
-              ${ev.location ? `<div class="event-location">${escapeHTML(ev.location)}</div>` : ""}
-              <div class="event-time">${dateFormatted} &bull; ${timeFormatted}</div>
-            </div>
-          `;
-        })
-        .join("");
+      grid.innerHTML = cards.join("");
     }
 
     // 4. Quick Links (Columns: Category, Title, URL, Description)
@@ -603,9 +685,18 @@
         btn.addEventListener("click", () => {
           document.querySelectorAll("[data-filter]").forEach(b => b.classList.remove("active"));
           btn.classList.add("active");
-          renderCountdowns(btn.dataset.filter);
+          currentFilter = btn.dataset.filter;
+          renderCountdowns();
         });
       });
+
+      const toggleBtn = document.getElementById("toggle-completed");
+      if (toggleBtn) {
+        toggleBtn.addEventListener("click", () => {
+          showCompleted = !showCompleted;
+          renderCountdowns();
+        });
+      }
 
       loadBanner();
       loadAnnouncements();
