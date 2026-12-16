@@ -1,413 +1,760 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Class Hub | Single Source of Truth</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
   <style>
-    /* Deep winter night gradient with evergreen, gold & cranberry glow */
-    .holiday-bg {
-      background:
-        radial-gradient(circle at 84% 84%, rgba(16, 185, 129, 0.16), transparent 38%),
-        radial-gradient(circle at 18% 16%, rgba(16, 185, 129, 0.12), transparent 42%),
-        radial-gradient(circle at 85% 20%, rgba(225, 29, 72, 0.11), transparent 40%),
-        linear-gradient(180deg, #040b14 0%, #07131f 55%, #060b14 100%);
+    :root {
+      /* Default Theme: Cosmic Indigo */
+      --accent: #6366f1;
+      --accent-soft: rgba(99, 102, 241, 0.16);
+      --accent-border: rgba(99, 102, 241, 0.45);
+      --bg-base: #090d1a;
+      --bg-card: rgba(20, 27, 48, 0.72);
+      --bg-card-hover: rgba(28, 37, 64, 0.85);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --banner-bg: rgba(161, 138, 66, 0.18);
+      --banner-border: rgba(212, 184, 92, 0.45);
+      --banner-text: #fde68a;
     }
 
-    /* Gentle falling snowflakes */
-    .snowflake {
-      position: fixed;
-      top: -10px;
-      color: rgba(255, 255, 255, 0.65);
-      user-select: none;
-      pointer-events: none;
-      z-index: 0;
-      animation: fall linear infinite;
+    /* Theme Variations */
+    [data-theme="surgery"] {
+      --accent: #10b981;
+      --accent-soft: rgba(16, 185, 129, 0.16);
+      --accent-border: rgba(16, 185, 129, 0.45);
     }
 
-    @keyframes fall {
-      0% {
-        transform: translateY(-10vh) translateX(0px) rotate(0deg);
-        opacity: 0;
-      }
-      10% {
-        opacity: 0.75;
-      }
-      90% {
-        opacity: 0.65;
-      }
-      100% {
-        transform: translateY(108vh) translateX(25px) rotate(360deg);
-        opacity: 0;
-      }
+    [data-theme="cardio"] {
+      --accent: #f43f5e;
+      --accent-soft: rgba(244, 63, 94, 0.16);
+      --accent-border: rgba(244, 63, 94, 0.45);
     }
 
-    @keyframes ornamentTwinkle {
-      0%, 100% {
-        opacity: 0.45;
-        transform: scale(0.92);
-      }
-      50% {
-        opacity: 1;
-        transform: scale(1.14);
-      }
+    [data-theme="caffeine"] {
+      --accent: #f59e0b;
+      --accent-soft: rgba(245, 158, 11, 0.16);
+      --accent-border: rgba(245, 158, 11, 0.45);
     }
 
-    @keyframes treeSway {
-      0%, 100% {
-        transform: rotate(-0.8deg);
-      }
-      50% {
-        transform: rotate(0.8deg);
-      }
+    * {
+      box-sizing: border-box;
     }
 
-    .tree-sway {
-      transform-box: fill-box;
-      transform-origin: center bottom;
-      animation: treeSway 6s ease-in-out infinite;
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      color: var(--text-main);
+      background-color: var(--bg-base);
+      background-image:
+        radial-gradient(circle at 20% 20%, rgba(56, 78, 152, 0.28) 0%, transparent 45%),
+        radial-gradient(circle at 80% 75%, rgba(88, 56, 142, 0.22) 0%, transparent 50%),
+        radial-gradient(1px 1px at 15% 30%, rgba(255,255,255,0.45) 50%, transparent 100%),
+        radial-gradient(1.5px 1.5px at 72% 18%, rgba(255,255,255,0.35) 50%, transparent 100%),
+        radial-gradient(1px 1px at 45% 65%, rgba(255,255,255,0.4) 50%, transparent 100%),
+        radial-gradient(1.5px 1.5px at 88% 52%, rgba(255,255,255,0.3) 50%, transparent 100%);
+      padding: 36px 24px 90px;
     }
 
-    .twinkle-1 {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: ornamentTwinkle 2.2s ease-in-out infinite;
+    .container {
+      max-width: 1060px;
+      margin: 0 auto;
     }
 
-    .twinkle-2 {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: ornamentTwinkle 2.8s ease-in-out infinite 0.7s;
+    /* Header & Theme Switcher */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
     }
 
-    .twinkle-3 {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: ornamentTwinkle 2.4s ease-in-out infinite 1.3s;
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
     }
 
-    /* Clean dark scrollbar for horizontal rows */
-    .no-scrollbar::-webkit-scrollbar {
+    .subtitle {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.95rem;
+    }
+
+    .theme-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg-card);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 8px 14px;
+      border-radius: 999px;
+      backdrop-filter: blur(8px);
+    }
+
+    .theme-label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .theme-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      padding: 0;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    .theme-dot:hover {
+      transform: scale(1.18);
+    }
+
+    .theme-dot.active {
+      border-color: #ffffff;
+      transform: scale(1.18);
+    }
+
+    /* Top Announcement Banner */
+    .update-banner {
+      background: var(--banner-bg);
+      border: 1px solid var(--banner-border);
+      color: var(--banner-text);
+      padding: 14px 18px;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      margin-bottom: 30px;
+      backdrop-filter: blur(6px);
+    }
+
+    /* Section Headings */
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #cbd5e1;
+    }
+
+    .scroll-hint {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    /* Filter Pills */
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .filter-pill {
+      background: var(--bg-card);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--text-muted);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      text-decoration: none;
+    }
+
+    .filter-pill:hover,
+    .filter-pill.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--text-main);
+    }
+
+    /* Horizontal Countdown Cards */
+    .cards-row {
+      display: flex;
+      gap: 16px;
+      overflow-x: auto;
+      padding-bottom: 12px;
+      margin-bottom: 28px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--accent) rgba(255, 255, 255, 0.06);
+    }
+
+    .cards-row::-webkit-scrollbar {
       height: 6px;
     }
-    .no-scrollbar::-webkit-scrollbar-track {
-      background: rgba(15, 23, 42, 0.4);
-      border-radius: 9999px;
+
+    .cards-row::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 999px;
     }
-    .no-scrollbar::-webkit-scrollbar-thumb {
-      background: rgba(71, 85, 105, 0.6);
-      border-radius: 9999px;
+
+    .cards-row::-webkit-scrollbar-thumb {
+      background: var(--accent);
+      border-radius: 999px;
     }
-    .no-scrollbar::-webkit-scrollbar-thumb:hover {
-      background: rgba(100, 116, 139, 0.85);
+
+    .due-card {
+      flex: 0 0 265px;
+      background: var(--bg-card);
+      border: 1px solid var(--accent-border);
+      border-radius: 12px;
+      padding: 18px 20px;
+      backdrop-filter: blur(8px);
+      transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+    }
+
+    .due-card:hover {
+      transform: translateY(-2px);
+      background: var(--bg-card-hover);
+    }
+
+    .due-card.urgent {
+      border-color: #f43f5e;
+      box-shadow: 0 0 18px rgba(244, 63, 94, 0.18);
+    }
+
+    .days-left {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #a5b4fc;
+      margin-bottom: 8px;
+    }
+
+    [data-theme="surgery"] .days-left { color: #6ee7b7; }
+    [data-theme="cardio"] .days-left { color: #fda4af; }
+    [data-theme="caffeine"] .days-left { color: #fcd34d; }
+    .due-card.urgent .days-left { color: #fda4af; }
+
+    .card-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin: 0 0 6px;
+      color: var(--text-main);
+    }
+
+    .card-sub {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    /* Heads-Up & Errata Log */
+    .heads-up-box {
+      background: var(--bg-card);
+      border: 1px solid var(--accent-border);
+      border-radius: 12px;
+      padding: 18px 20px;
+      margin-bottom: 32px;
+      backdrop-filter: blur(8px);
+    }
+
+    .heads-up-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 11px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .heads-up-item:first-child {
+      padding-top: 4px;
+    }
+
+    .heads-up-item:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 3px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+      margin-top: 2px;
+    }
+
+    .badge-errata { background: rgba(244, 63, 94, 0.22); color: #fda4af; }
+    .badge-schedule { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
+    .badge-resource { background: var(--accent-soft); color: #e2e8f0; border: 1px solid var(--accent-border); }
+
+    .heads-up-text {
+      font-size: 0.9rem;
+      line-height: 1.45;
+      color: #e2e8f0;
+    }
+
+    .heads-up-date {
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-right: 6px;
+    }
+
+    /* Quick Links Grid */
+    .links-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+      gap: 16px;
+    }
+
+    .link-card {
+      display: block;
+      text-decoration: none;
+      background: var(--bg-card);
+      border: 1px solid var(--accent-border);
+      border-radius: 12px;
+      padding: 18px 20px;
+      backdrop-filter: blur(8px);
+      transition: transform 0.18s ease, background 0.18s ease;
+    }
+
+    .link-card:hover {
+      transform: translateY(-2px);
+      background: var(--bg-card-hover);
+    }
+
+    .link-tag {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #f472b6;
+      margin-bottom: 6px;
+    }
+
+    .link-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text-main);
+      margin: 0 0 6px;
+    }
+
+    .link-desc {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin: 0;
+      line-height: 1.4;
+    }
+
+    /* Fun Suggestion Box FAB & Modal */
+    .suggestion-fab {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: var(--accent);
+      color: #ffffff;
+      border: none;
+      border-radius: 999px;
+      padding: 11px 18px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      transition: transform 0.18s ease, filter 0.18s ease;
+      z-index: 50;
+    }
+
+    .suggestion-fab:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.08);
+    }
+
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 9, 19, 0.82);
+      backdrop-filter: blur(5px);
+      place-items: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open {
+      display: grid;
+    }
+
+    .modal-card {
+      background: #11172b;
+      border: 1px solid var(--accent-border);
+      border-radius: 14px;
+      padding: 24px;
+      width: 100%;
+      max-width: 440px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+    }
+
+    .modal-card h3 {
+      margin: 0 0 8px;
+      font-size: 1.15rem;
+    }
+
+    .modal-prompt {
+      color: var(--text-muted);
+      font-size: 0.86rem;
+      line-height: 1.45;
+      margin: 0 0 14px;
+    }
+
+    .modal-input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #080c17;
+      color: var(--text-main);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-family: inherit;
+      font-size: 0.88rem;
+      margin-bottom: 12px;
+    }
+
+    .modal-input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .modal-actions-right {
+      display: flex;
+      gap: 8px;
+    }
+
+    .direct-form-link {
+      font-size: 0.8rem;
+      color: #a5b4fc;
+      text-decoration: none;
+    }
+
+    .direct-form-link:hover {
+      text-decoration: underline;
+    }
+
+    .status-msg {
+      display: none;
+      font-size: 0.85rem;
+      color: #6ee7b7;
+      margin-top: 10px;
     }
   </style>
 </head>
-<body class="holiday-bg text-slate-100 min-h-screen font-sans antialiased relative overflow-x-hidden">
+<body>
+  <div class="container">
+    <!-- Header with Theme Accent Toggle -->
+    <header>
+      <div>
+        <h1>Class of 2030 Hub</h1>
+        <p class="subtitle">Schedules, exam countdowns, and verified block resources</p>
+      </div>
 
-  <!-- Snowfall Container -->
-  <div id="snow-container" class="fixed inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden="true"></div>
+      <div class="theme-controls" title="Switch Accent Theme">
+        <span class="theme-label">Theme</span>
+        <button class="theme-dot active" data-set-theme="default" style="background:#6366f1;" aria-label="Indigo"></button>
+        <button class="theme-dot" data-set-theme="surgery" style="background:#10b981;" aria-label="Emerald"></button>
+        <button class="theme-dot" data-set-theme="cardio" style="background:#f43f5e;" aria-label="Crimson"></button>
+        <button class="theme-dot" data-set-theme="caffeine" style="background:#f59e0b;" aria-label="Amber"></button>
+      </div>
+    </header>
 
-  <!-- Larger Animated Tree & Presents Corner Scene -->
-  <div class="fixed inset-x-0 bottom-0 pointer-events-none z-0 flex justify-end px-4 sm:px-10 opacity-65 sm:opacity-80" aria-hidden="true">
-    <svg viewBox="0 0 240 225" class="w-56 sm:w-72 md:w-80 h-auto drop-shadow-[0_0_26px_rgba(16,185,129,0.2)]">
-      <!-- Ground Shadow -->
-      <ellipse cx="122" cy="212" rx="96" ry="8" fill="rgba(15, 23, 42, 0.88)" />
+    <!-- Main Banner -->
+    <div class="update-banner" id="main-banner">
+      Update: Welcome to the Class of 2030 Hub!
+    </div>
 
-      <!-- Christmas Tree -->
-      <g class="tree-sway">
-        <!-- Star -->
-        <polygon class="twinkle-1" points="120,6 124.5,16.5 136,17.5 127,25 129.8,36.5 120,30.2 110.2,36.5 113,25 104,17.5 115.5,16.5" fill="#fbbf24" />
+    <!-- Exams & Due Dates -->
+    <div class="section-header">
+      <h2 class="section-title">Exams &amp; Due Dates</h2>
+      <span class="scroll-hint">Scroll right &rarr;</span>
+    </div>
 
-        <!-- Tree Tiers (Larger & Fuller) -->
-        <polygon points="120,30 82,82 158,82" fill="#065f46" />
-        <polygon points="120,62 70,122 170,122" fill="#047857" />
-        <polygon points="120,96 58,166 182,166" fill="#064e3b" />
+    <!-- Due Date Filters -->
+    <div class="filter-bar" id="filter-bar">
+      <button class="filter-pill active" data-filter="all">All</button>
+      <button class="filter-pill" data-filter="prep">Flipped / Prep</button>
+      <button class="filter-pill" data-filter="quiz">Quizzes</button>
+      <button class="filter-pill" data-filter="exam">Block Exams</button>
+    </div>
 
-        <!-- Subtle Garland Accents -->
-        <path d="M92,74 Q120,84 148,74" fill="none" stroke="rgba(253, 224, 71, 0.45)" stroke-width="2" stroke-linecap="round" />
-        <path d="M80,114 Q120,128 160,114" fill="none" stroke="rgba(251, 113, 133, 0.45)" stroke-width="2" stroke-linecap="round" />
-        <path d="M68,156 Q120,172 172,156" fill="none" stroke="rgba(253, 224, 71, 0.45)" stroke-width="2" stroke-linecap="round" />
+    <div class="cards-row" id="due-dates-container"></div>
 
-        <!-- Trunk -->
-        <rect x="110" y="166" width="20" height="24" rx="3" fill="#451a03" />
+    <!-- Editable Heads-Up & Errata Log -->
+    <div class="section-header">
+      <h2 class="section-title">Heads-Up &amp; Errata Log</h2>
+      <span class="scroll-hint" id="log-updated"></span>
+    </div>
+    <div class="heads-up-box" id="heads-up-container"></div>
 
-        <!-- Twinkling Ornaments -->
-        <circle class="twinkle-1" cx="106" cy="68" r="4" fill="#fb7185" />
-        <circle class="twinkle-2" cx="134" cy="72" r="4" fill="#fbbf24" />
-        <circle class="twinkle-3" cx="94" cy="108" r="4.3" fill="#38bdf8" />
-        <circle class="twinkle-1" cx="122" cy="104" r="4.2" fill="#f43f5e" />
-        <circle class="twinkle-2" cx="146" cy="112" r="3.8" fill="#fde047" />
-        <circle class="twinkle-3" cx="82" cy="150" r="4.3" fill="#fbbf24" />
-        <circle class="twinkle-1" cx="114" cy="144" r="4.2" fill="#fb7185" />
-        <circle class="twinkle-2" cx="142" cy="148" r="4" fill="#34d399" />
-        <circle class="twinkle-3" cx="162" cy="156" r="3.8" fill="#38bdf8" />
-      </g>
-
-      <!-- Presents Underneath the Tree -->
-      <!-- Left Cranberry Present -->
-      <g transform="translate(54, 178)">
-        <rect x="0" y="4" width="34" height="28" rx="3" fill="#e11d48" />
-        <rect x="-1" y="2" width="36" height="7" rx="2" fill="#be123c" />
-        <rect x="14.5" y="2" width="5" height="30" fill="#fde047" />
-        <rect x="0" y="15" width="34" height="4.5" fill="#fde047" />
-        <path d="M17,2 C12,-4 6,-2 9,2 C11,4 15,3 17,2 Z" fill="#fde047" />
-        <path d="M17,2 C22,-4 28,-2 25,2 C23,4 19,3 17,2 Z" fill="#fde047" />
-      </g>
-
-      <!-- Center-Right Tall Gold/Sky Present -->
-      <g transform="translate(136, 172)">
-        <rect x="0" y="4" width="30" height="34" rx="3" fill="#0284c7" />
-        <rect x="-1" y="2" width="32" height="7" rx="2" fill="#0369a1" />
-        <rect x="12.5" y="2" width="5" height="36" fill="#fbbf24" />
-        <rect x="0" y="18" width="30" height="4.5" fill="#fbbf24" />
-        <path d="M15,2 C10,-4 5,-2 8,2 C10,4 13,3 15,2 Z" fill="#fbbf24" />
-        <path d="M15,2 C20,-4 25,-2 22,2 C20,4 17,3 15,2 Z" fill="#fbbf24" />
-      </g>
-
-      <!-- Front Small Emerald Present -->
-      <g transform="translate(94, 186)">
-        <rect x="0" y="3" width="28" height="22" rx="3" fill="#059669" />
-        <rect x="-1" y="1.5" width="30" height="6" rx="2" fill="#047857" />
-        <rect x="12" y="1.5" width="4" height="23.5" fill="#fda4af" />
-        <path d="M14,1.5 C10,-3 6,-1.5 8.5,1.5 C10,3 12.5,2.5 14,1.5 Z" fill="#fda4af" />
-        <path d="M14,1.5 C18,-3 22,-1.5 19.5,1.5 C18,3 15.5,2.5 14,1.5 Z" fill="#fda4af" />
-      </g>
-    </svg>
+    <!-- Quick Links -->
+    <div class="section-header">
+      <h2 class="section-title">Quick Links</h2>
+    </div>
+    <div class="links-grid" id="quick-links-container"></div>
   </div>
 
-  <!-- Passcode Lock Screen -->
-  <div id="lock-screen" class="relative z-10 min-h-screen flex items-center justify-center px-4">
-    <div class="w-full max-w-sm rounded-2xl bg-slate-900/80 backdrop-blur-md border border-slate-800 p-6 space-y-4 shadow-xl">
-      <div>
-        <h1 class="text-xl font-bold text-white">Class of 2030 Hub</h1>
-        <p class="text-xs text-slate-400 mt-1">Enter the class passcode to view schedules and resources.</p>
-      </div>
-      <form id="passcode-form" class="space-y-3">
-        <input 
-          type="password" 
-          id="passcode-input" 
-          placeholder="Class passcode" 
-          required
-          class="w-full px-3.5 py-2.5 rounded-lg bg-slate-950/90 border border-slate-700 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500"
-        />
-        <p id="passcode-error" class="hidden text-xs text-rose-400">Incorrect passcode. Check Discord for the class code.</p>
-        <button 
-          type="submit" 
-          class="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-medium text-white transition">
-          Unlock Hub
-        </button>
+  <!-- Fun Floating Suggestion Box -->
+  <button class="suggestion-fab" id="open-suggestion">💡 Page the Webmaster</button>
+
+  <div class="modal-backdrop" id="suggestion-modal">
+    <div class="modal-card">
+      <h3>Pager to the Webmaster 📟</h3>
+      <p class="modal-prompt" id="suggestion-prompt"></p>
+      <form id="suggestion-form">
+        <select class="modal-input" id="suggestion-type" name="category">
+          <option value="Broken Link / Wrong Date">🐛 Broken Link / Wrong Date</option>
+          <option value="Resource / Anki Request">📚 Resource / Anki Request</option>
+          <option value="Fun / QoL Feature Idea">✨ Fun / QoL Feature Idea</option>
+          <option value="Pure Encouragement">☕ Pure Encouragement</option>
+        </select>
+        <textarea class="modal-input" id="suggestion-text" name="message" rows="3" required
+          placeholder="Drop your tip, bug report, or unhinged feature idea here..."></textarea>
+        <div class="modal-actions">
+          <a class="direct-form-link" id="direct-form-link" href="#" target="_blank" rel="noopener noreferrer">
+            Open Google Form &nearr;
+          </a>
+          <div class="modal-actions-right">
+            <button type="button" class="filter-pill" id="close-suggestion">Cancel</button>
+            <button type="submit" class="filter-pill active">Open Form &amp; Send 🚀</button>
+          </div>
+        </div>
+        <div class="status-msg" id="suggestion-status">
+          ✅ Opened the form! Paste your note if it didn't auto-fill.
+        </div>
       </form>
     </div>
   </div>
 
-  <!-- Main Dashboard (Hidden until unlocked) -->
-  <div id="dashboard-content" class="relative z-10 hidden max-w-4xl mx-auto px-4 py-8 space-y-8">
-    
-    <!-- Header -->
-    <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800/80 pb-4">
-      <div>
-        <h1 class="text-2xl font-bold tracking-tight text-white">Class of 2030 Hub</h1>
-        <p class="text-sm text-slate-400">Schedules, exam countdowns, and verified block resources</p>
-      </div>
-    </header>
-
-    <!-- Dynamic Alert Banner -->
-    <div id="alert-banner" class="hidden rounded-xl bg-amber-500/15 backdrop-blur-md border border-amber-500/30 p-4 text-amber-200 text-sm"></div>
-
-    <!-- Exam Countdowns (Single Horizontal Scrolling Row + Completed Toggle) -->
-    <section>
-      <div class="flex items-center justify-between gap-3 mb-3">
-        <div class="flex items-center gap-3">
-          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Exams &amp; Due Dates</h2>
-          <button
-            id="toggle-completed-btn"
-            type="button"
-            class="hidden text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-900/80 hover:bg-slate-800 text-slate-300 border border-slate-700/80 transition">
-            Show completed
-          </button>
-        </div>
-        <span class="text-[11px] text-slate-500">Scroll right →</span>
-      </div>
-      <div id="countdown-grid" class="flex overflow-x-auto gap-4 pb-2.5 snap-x no-scrollbar"></div>
-    </section>
-
-    <!-- Quick Links -->
-    <section>
-      <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">Quick Links</h2>
-      <div id="links-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3"></div>
-    </section>
-
-  </div>
-
   <script>
-    const CLASS_PASSCODE = 'unrmed2030isthebestclass';
-    const STORAGE_KEY = 'class_hub_unlocked_v1';
+    // =========================================================================
+    // 1. EDITABLE DATA: UPDATE YOUR COUNTDOWNS, ANNOUNCEMENTS & LINKS HERE
+    // =========================================================================
 
-    const SHEET_URLS = {
-      banner: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vS2bRT4RVNbz1wKT8a-cIaUlFMSnuT1a75QKyMnSCmIxJXl-Al9Ly5yJSLm_TZM07KiWL_xeLdozuGe/pub?gid=0&single=true&output=csv',
-      countdowns: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vS2bRT4RVNbz1wKT8a-cIaUlFMSnuT1a75QKyMnSCmIxJXl-Al9Ly5yJSLm_TZM07KiWL_xeLdozuGe/pub?gid=1427896368&single=true&output=csv',
-      links: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vS2bRT4RVNbz1wKT8a-cIaUlFMSnuT1a75QKyMnSCmIxJXl-Al9Ly5yJSLm_TZM07KiWL_xeLdozuGe/pub?gid=372714623&single=true&output=csv'
-    };
+    const BANNER_TEXT = "Update: Welcome to the Class of 2030 Hub!";
 
-    const lockScreen = document.getElementById('lock-screen');
-    const dashboardContent = document.getElementById('dashboard-content');
-    const passcodeForm = document.getElementById('passcode-form');
-    const passcodeInput = document.getElementById('passcode-input');
-    const passcodeError = document.getElementById('passcode-error');
+    // category options: "prep" | "quiz" | "exam"
+    // date format: "YYYY-MM-DD" (automatically calculates days left)
+    const DUE_DATES = [
+      { title: "Flipped Classroom", subtitle: "TopHat", date: "2027-01-09", category: "prep" },
+      { title: "B3: W2 Q1", subtitle: "PHS-103", date: "2027-01-12", category: "quiz" },
+      { title: "B3: W3 Q2", subtitle: "PHS-103", date: "2027-01-20", category: "quiz" },
+      { title: "Flipped Classroom", subtitle: "TopHat", date: "2027-01-20", category: "prep" },
+      { title: "Block 3 Final Exam", subtitle: "NBME / Comprehensive", date: "2027-02-05", category: "exam" }
+    ];
 
-    function unlockDashboard() {
-      lockScreen.classList.add('hidden');
-      dashboardContent.classList.remove('hidden');
-      initDashboard();
-    }
-
-    // Check if already unlocked on this device
-    if (localStorage.getItem(STORAGE_KEY) === CLASS_PASSCODE) {
-      unlockDashboard();
-    }
-
-    passcodeForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      if (passcodeInput.value.trim() === CLASS_PASSCODE) {
-        localStorage.setItem(STORAGE_KEY, CLASS_PASSCODE);
-        passcodeError.classList.add('hidden');
-        unlockDashboard();
-      } else {
-        passcodeError.classList.remove('hidden');
-        passcodeInput.value = '';
-        passcodeInput.focus();
+    // type options: "errata" | "schedule" | "resource"
+    const HEADS_UP_LOG = [
+      {
+        type: "errata",
+        label: "Slide Errata",
+        date: "Dec 16",
+        text: "Carbohydrates Part 2: Slide 18 rate-limiting enzyme is phosphofructokinase-1 (PFK-1)."
+      },
+      {
+        type: "schedule",
+        label: "Schedule",
+        date: "Dec 15",
+        text: "TopHat prep questions close at 8:00 AM sharp before the Flipped Classroom session."
+      },
+      {
+        type: "resource",
+        label: "Study Aid",
+        date: "Dec 14",
+        text: "Block 3 summary tables and Anki tag guide are uploaded in Elentra."
       }
+    ];
+
+    const QUICK_LINKS = [
+      {
+        tag: "Daily",
+        title: "Elentra Portal",
+        desc: "Schedules, lecture slides, and session materials",
+        url: "https://elentra.med.unr.edu/"
+      },
+      {
+        tag: "Assessment",
+        title: "TopHat",
+        desc: "Flipped classroom prep and in-class questions",
+        url: "https://app.tophat.com/"
+      }
+    ];
+
+    const GOOGLE_FORM_URL =
+      "https://docs.google.com/forms/d/e/1FAIpQLSfEreyaR3Y9FLLNWXQpX9zJIvr_ZF4D9UHJiUTemOoA5UqqkA/viewform?usp=publish-editor";
+
+    // =========================================================================
+    // 2. RENDERING & INTERACTIVITY LOGIC (NO NEED TO EDIT BELOW)
+    // =========================================================================
+
+    document.getElementById("main-banner").textContent = BANNER_TEXT;
+    document.getElementById("direct-form-link").href = GOOGLE_FORM_URL;
+
+    // Render Due Dates with automatic day calculation
+    function renderDueDates(filter = "all") {
+      const container = document.getElementById("due-dates-container");
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const items = DUE_DATES
+        .map(item => {
+          const target = new Date(item.date + "T00:00:00");
+          const diffDays = Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+          return { ...item, diffDays };
+        })
+        .filter(item => item.diffDays >= 0)
+        .filter(item => filter === "all" || item.category === filter)
+        .sort((a, b) => a.diffDays - b.diffDays);
+
+      if (items.length === 0) {
+        container.innerHTML = `<div class="due-card"><p class="card-sub">Nothing upcoming in this category 🎉</p></div>`;
+        return;
+      }
+
+      container.innerHTML = items.map(item => {
+        const dayText = item.diffDays === 0 ? "Due Today!" :
+                        item.diffDays === 1 ? "1 day left" :
+                        `${item.diffDays} days left`;
+        const urgentClass = item.diffDays <= 3 ? "urgent" : "";
+
+        return `
+          <div class="due-card ${urgentClass}" data-category="${item.category}">
+            <div class="days-left">${dayText}</div>
+            <h3 class="card-title">${item.title}</h3>
+            <p class="card-sub">${item.subtitle}</p>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // Render Heads-Up Log
+    function renderHeadsUp() {
+      const container = document.getElementById("heads-up-container");
+      if (HEADS_UP_LOG.length > 0) {
+        document.getElementById("log-updated").textContent = `Latest: ${HEADS_UP_LOG[0].date}`;
+      }
+      container.innerHTML = HEADS_UP_LOG.map(item => `
+        <div class="heads-up-item">
+          <span class="badge badge-${item.type}">${item.label}</span>
+          <div class="heads-up-text">
+            <span class="heads-up-date">[${item.date}]</span>${item.text}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    // Render Quick Links
+    function renderQuickLinks() {
+      const container = document.getElementById("quick-links-container");
+      container.innerHTML = QUICK_LINKS.map(link => `
+        <a class="link-card" href="${link.url}" target="_blank" rel="noopener noreferrer">
+          <div class="link-tag">${link.tag}</div>
+          <h3 class="link-title">${link.title}</h3>
+          <p class="link-desc">${link.desc}</p>
+        </a>
+      `).join("");
+    }
+
+    // Filter Pill Listeners
+    document.querySelectorAll("#filter-bar .filter-pill").forEach(pill => {
+      pill.addEventListener("click", () => {
+        document.querySelectorAll("#filter-bar .filter-pill").forEach(p => p.classList.remove("active"));
+        pill.classList.add("active");
+        renderDueDates(pill.dataset.filter);
+      });
     });
 
-    function fetchCSV(url) {
-      return new Promise((resolve) => {
-        Papa.parse(url, {
-          download: true,
-          header: true,
-          skipEmptyLines: true,
-          complete: (results) => resolve(results.data)
-        });
-      });
+    // Theme Accent Toggle (Saved in localStorage)
+    const savedTheme = localStorage.getItem("hub-accent-theme") || "default";
+    if (savedTheme !== "default") {
+      document.documentElement.setAttribute("data-theme", savedTheme);
     }
 
-    function parseSheetDate(rawValue) {
-      const clean = String(rawValue || '').trim();
-      if (!clean) return new Date(NaN);
-
-      const match = clean.match(/^(\d{4}-\d{2}-\d{2})(?:[T\s](\d{1,2})(:\d{2}(?::\d{2})?))?/);
-      if (match) {
-        const datePart = match[1];
-        const hourPart = match[2] ? match[2].padStart(2, '0') : '00';
-        const restTime = match[3] || ':00:00';
-        return new Date(`${datePart}T${hourPart}${restTime}`);
-      }
-
-      return new Date(clean);
-    }
-
-    async function initDashboard() {
-      // 1. Load Banner
-      const bannerData = await fetchCSV(SHEET_URLS.banner);
-      const activeBanner = bannerData.find(row => row.Active?.trim().toUpperCase() === 'TRUE');
-      if (activeBanner && activeBanner.Message) {
-        const el = document.getElementById('alert-banner');
-        el.innerHTML = `<strong class="font-semibold">Update:</strong> ${activeBanner.Message} ` +
-          (activeBanner.Link_URL ? `<a href="${activeBanner.Link_URL}" target="_blank" class="underline ml-1 font-medium">${activeBanner.Link_Text || 'Details →'}</a>` : '');
-        el.classList.remove('hidden');
-      }
-
-      // 2. Load Countdowns (Sorted chronologically, completed toggleable)
-      const countdowns = await fetchCSV(SHEET_URLS.countdowns);
-      const cdGrid = document.getElementById('countdown-grid');
-      const toggleBtn = document.getElementById('toggle-completed-btn');
-      let showCompleted = false;
-
-      const now = new Date();
-      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-
-      const processedCountdowns = countdowns
-        .filter(c => c.Title && c.Date_ISO)
-        .map(item => {
-          const parsed = parseSheetDate(item.Date_ISO);
-          const targetDay = new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
-          const diffDays = Math.round((targetDay - startOfToday) / (1000 * 60 * 60 * 24));
-          const isCompleted = diffDays < 0;
-          const badge = diffDays > 0 ? `${diffDays} days left` : diffDays === 0 ? 'Today' : 'Completed';
-          return { ...item, targetDay, diffDays, isCompleted, badge };
-        })
-        .filter(item => !Number.isNaN(item.targetDay.getTime()))
-        .sort((a, b) => a.targetDay - b.targetDay);
-
-      const completedCount = processedCountdowns.filter(i => i.isCompleted).length;
-
-      function renderCountdowns() {
-        const visibleItems = showCompleted
-          ? processedCountdowns
-          : processedCountdowns.filter(i => !i.isCompleted);
-
-        toggleBtn.textContent = showCompleted
-          ? `Hide completed (${completedCount})`
-          : `Show completed (${completedCount})`;
-
-        toggleBtn.classList.toggle('hidden', completedCount === 0);
-
-        if (visibleItems.length === 0) {
-          cdGrid.innerHTML = `
-            <div class="w-full rounded-xl bg-slate-900/60 border border-slate-800/80 p-4 text-xs text-slate-400">
-              No upcoming exams or due dates right now.
-            </div>`;
-          return;
+    document.querySelectorAll(".theme-dot").forEach(dot => {
+      dot.classList.toggle("active", dot.dataset.setTheme === savedTheme);
+      dot.addEventListener("click", () => {
+        const theme = dot.dataset.setTheme;
+        if (theme === "default") {
+          document.documentElement.removeAttribute("data-theme");
+        } else {
+          document.documentElement.setAttribute("data-theme", theme);
         }
-
-        cdGrid.innerHTML = visibleItems.map(item => `
-          <div class="w-60 sm:w-64 shrink-0 snap-start rounded-xl bg-slate-900/75 backdrop-blur-md border border-slate-800/90 p-4 ${item.isCompleted ? 'opacity-60' : ''}">
-            <div class="text-xs ${item.isCompleted ? 'text-slate-400' : 'text-emerald-400'} font-medium">${item.badge}</div>
-            <div class="text-lg font-semibold text-white mt-1">${item.Title}</div>
-            <div class="text-xs text-slate-400 mt-1">${item.Location || ''}</div>
-          </div>`).join('');
-      }
-
-      toggleBtn.onclick = () => {
-        showCompleted = !showCompleted;
-        renderCountdowns();
-      };
-
-      renderCountdowns();
-
-      // 3. Load Quick Links
-      const links = await fetchCSV(SHEET_URLS.links);
-      const linksGrid = document.getElementById('links-grid');
-      links.filter(l => l.Title && l.URL).forEach(link => {
-        linksGrid.innerHTML += `
-          <a href="${link.URL}" target="_blank" class="block rounded-xl bg-slate-900/75 backdrop-blur-md hover:bg-slate-800/85 border border-slate-800/90 p-4 transition">
-            <div class="text-xs text-rose-400/90">${link.Category || 'Resource'}</div>
-            <div class="font-semibold text-white mt-0.5">${link.Title}</div>
-            <div class="text-xs text-slate-400 mt-1 line-clamp-2">${link.Description || ''}</div>
-          </a>`;
+        localStorage.setItem("hub-accent-theme", theme);
+        document.querySelectorAll(".theme-dot").forEach(d => d.classList.remove("active"));
+        dot.classList.add("active");
       });
-    }
+    });
 
-    // Generate subtle snowfall
-    (function createSnow() {
-      const container = document.getElementById('snow-container');
-      const flakes = ['❄', '❅', '•'];
-      const count = 32;
+    // Fun Suggestion Box Modal
+    const funPrompts = [
+      "Spot a broken link or wrong quiz date? Page the webmaster before everyone shows up to the wrong room.",
+      "Have a high-yield mnemonic, shared Anki deck, or resource the whole class needs? Drop it here.",
+      "Got an idea to make this hub 10% cooler or save 10 minutes of studying? No idea is too unhinged."
+    ];
 
-      for (let i = 0; i < count; i++) {
-        const flake = document.createElement('div');
-        flake.className = 'snowflake';
-        flake.textContent = flakes[Math.floor(Math.random() * flakes.length)];
-        flake.style.left = Math.random() * 100 + 'vw';
-        flake.style.fontSize = (Math.random() * 10 + 8) + 'px';
-        flake.style.animationDuration = (Math.random() * 10 + 10) + 's';
-        flake.style.animationDelay = (Math.random() * 10) + 's';
-        container.appendChild(flake);
+    const modal = document.getElementById("suggestion-modal");
+    const statusMsg = document.getElementById("suggestion-status");
+
+    document.getElementById("open-suggestion").addEventListener("click", () => {
+      document.getElementById("suggestion-prompt").textContent =
+        funPrompts[Math.floor(Math.random() * funPrompts.length)];
+      statusMsg.style.display = "none";
+      modal.classList.add("open");
+    });
+
+    document.getElementById("close-suggestion").addEventListener("click", () => {
+      modal.classList.remove("open");
+    });
+
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) modal.classList.remove("open");
+    });
+
+    document.getElementById("suggestion-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const category = document.getElementById("suggestion-type").value;
+      const message = document.getElementById("suggestion-text").value.trim();
+      if (!message) return;
+
+      const summary = `[${category}] ${message}`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(summary).catch(() => {});
       }
-    })();
-  </script>
 
+      window.open(GOOGLE_FORM_URL, "_blank", "noopener,noreferrer");
+      statusMsg.textContent = "✅ Copied your note & opened the Google Form in a new tab!";
+      statusMsg.style.display = "block";
+      document.getElementById("suggestion-text").value = "";
+      setTimeout(() => modal.classList.remove("open"), 1800);
+    });
+
+    // Initial Render
+    renderDueDates();
+    renderHeadsUp();
+    renderQuickLinks();
+  </script>
 </body>
 </html>
