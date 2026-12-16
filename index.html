@@ -107,6 +107,11 @@
       flex-wrap: wrap;
     }
 
+    /* Lets the generated category buttons sit in the same row as the toggle */
+    #category-filters {
+      display: contents;
+    }
+
     .filter-btn {
       background: var(--surface);
       color: var(--muted);
@@ -207,6 +212,12 @@
       opacity: 0.6;
     }
 
+    .event-category {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
     .quick-link-card {
       display: block;
       text-decoration: none;
@@ -289,10 +300,9 @@
       <div class="section-header">
         <h2>Upcoming Exams &amp; Due Dates <span id="upcoming-count"></span></h2>
         <div class="filter-group">
-          <button class="filter-btn active" data-filter="all">All</button>
-          <button class="filter-btn" data-filter="exams">Exams</button>
-          <button class="filter-btn" data-filter="quizzes">Quizzes</button>
-          <button class="filter-btn" data-filter="flipped">Flipped / Prep</button>
+          <div id="category-filters">
+            <button class="filter-btn active" data-filter="all">All</button>
+          </div>
           <button class="filter-btn toggle-btn" id="toggle-completed" aria-pressed="false">Show completed</button>
         </div>
       </div>
@@ -325,9 +335,10 @@
     // Tab names must match the Google Sheet exactly.
     // "header" is the first column title we expect, used to catch a wrong tab name
     // (Google silently returns the first tab if a name doesn't exist).
+    // The Countdown tab has no fixed header check because its columns are found by name.
     const SHEETS = {
       banner:        { url: sheetUrl("Banner"),        header: "active" },
-      countdowns:    { url: sheetUrl("Countdown"),     header: "title" },
+      countdowns:    { url: sheetUrl("Countdown"),     header: null },
       links:         { url: sheetUrl("Links"),         header: "category" },
       announcements: { url: sheetUrl("Announcements"), header: "type" }
     };
@@ -407,12 +418,14 @@
       const rows = parseCSV(csvText);
 
       // Wrong tab name check: the header row should start with the expected column title.
-      const firstHeader = (rows[0] && rows[0][0] ? rows[0][0] : "").toLowerCase();
-      if (rows.length && firstHeader !== sheet.header) {
-        console.warn(
-          `Unexpected header "${firstHeader}" (expected "${sheet.header}"). ` +
-          `Check that the tab name in the Google Sheet matches exactly.`
-        );
+      if (sheet.header) {
+        const firstHeader = (rows[0] && rows[0][0] ? rows[0][0] : "").toLowerCase();
+        if (rows.length && firstHeader !== sheet.header) {
+          console.warn(
+            `Unexpected header "${firstHeader}" (expected "${sheet.header}"). ` +
+            `Check that the tab name in the Google Sheet matches exactly.`
+          );
+        }
       }
       return rows;
     }
@@ -466,9 +479,12 @@
       }
     }
 
-    // 3. Exams & Due Dates (Columns: Title, Date_ISO, Location)
-    // Accepts: 2026-12-18 09:00 | 2026-12-18T09:00 | 2026-12-18
-    //          12/18/2026 9:00:00 | 12/18/2026 9:00 AM | 12/18/2026
+    // 3. Exams & Due Dates
+    // Sheet columns: Category, Title, Date_ISO, Location
+    // Columns are found by header name, so the order can change. If there is no
+    // Category column, the page falls back to guessing a category from the title.
+    // Dates accepted: 2026-12-18 09:00 | 2026-12-18T09:00 | 2026-12-18
+    //                 12/18/2026 9:00:00 | 12/18/2026 9:00 AM | 12/18/2026
     function parseDateISOEntry(dateStr) {
       if (!dateStr) return null;
       const s = dateStr.trim();
@@ -500,11 +516,20 @@
       return isNaN(fallback.getTime()) ? null : fallback;
     }
 
-    function inferCategory(title) {
+    // Only used when the sheet has no Category column
+    function inferCategoryLabel(title) {
       const t = title.toLowerCase();
-      if (t.includes("flipped") || t.includes("prep")) return "flipped";
-      if (t.includes("quiz") || /\bq\d+\b/.test(t)) return "quizzes";
-      return "exams";
+      if (t.includes("flipped") || t.includes("prep")) return "Flipped / Prep";
+      if (t.includes("quiz") || /\bq\d+\b/.test(t)) return "Quizzes";
+      return "Exams";
+    }
+
+    function normHeader(h) {
+      return String(h || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    }
+
+    function findCol(headers, names) {
+      return headers.findIndex(h => names.includes(h));
     }
 
     function startOfDay(d) {
@@ -527,6 +552,7 @@
     }
 
     let allEvents = [];
+    let categories = [];        // [{ key, label }] in the order they first appear in the sheet
     let currentFilter = "all";
     let showCompleted = false;
 
@@ -534,21 +560,63 @@
       const grid = document.getElementById("countdown-grid");
       try {
         const rows = await fetchSheetRows(SHEETS.countdowns);
+        if (rows.length < 2) {
+          allEvents = [];
+          categories = [];
+          renderFilters();
+          renderCountdowns();
+          return;
+        }
+
+        const headers = rows[0].map(normHeader);
+        let iCat   = findCol(headers, ["category", "group"]);
+        let iTitle = findCol(headers, ["title", "event", "name"]);
+        let iDate  = findCol(headers, ["dateiso", "date", "datetime"]);
+        let iLoc   = findCol(headers, ["location", "place"]);
+
+        // Headers not recognized: assume Category, Title, Date_ISO, Location
+        if (iTitle < 0 || iDate < 0) {
+          console.warn("Countdown tab headers not recognized. Expected: Category, Title, Date_ISO, Location.");
+          iCat = 0; iTitle = 1; iDate = 2; iLoc = 3;
+        }
+
+        const catMap = new Map();
 
         allEvents = rows
           .slice(1)
-          .map(([title, dateISO, location]) => {
-            const dateObj = parseDateISOEntry(dateISO);
+          .map(row => {
+            const title = row[iTitle] || "";
+            const dateObj = parseDateISOEntry(row[iDate]);
             if (!title || !dateObj) return null;
+
+            let label;
+            if (iCat >= 0) {
+              label = (row[iCat] || "").trim() || "Other";
+            } else {
+              label = inferCategoryLabel(title);
+            }
+
+            const key = label.toLowerCase();
+            if (!catMap.has(key)) catMap.set(key, { key, label });
+
             return {
               title,
               dateObj,
-              location: location || "",
-              category: inferCategory(title)
+              location: iLoc >= 0 ? (row[iLoc] || "") : "",
+              categoryKey: key,
+              categoryLabel: catMap.get(key).label
             };
           })
           .filter(Boolean);
 
+        categories = Array.from(catMap.values());
+
+        // If the selected category no longer exists, go back to "All"
+        if (currentFilter !== "all" && !catMap.has(currentFilter)) {
+          currentFilter = "all";
+        }
+
+        renderFilters();
         renderCountdowns();
       } catch (err) {
         console.error("Countdowns load error:", err);
@@ -556,6 +624,23 @@
           grid.innerHTML = `<div class="empty-state">Unable to load countdowns from Google Sheets.</div>`;
         }
       }
+    }
+
+    // Builds the filter buttons from whatever categories are in the sheet
+    function renderFilters() {
+      const wrap = document.getElementById("category-filters");
+      if (!wrap) return;
+
+      const buttons = [
+        { key: "all", label: "All" },
+        ...categories
+      ];
+
+      wrap.innerHTML = buttons
+        .map(
+          c => `<button class="filter-btn${c.key === currentFilter ? " active" : ""}" data-filter="${escapeHTML(c.key)}">${escapeHTML(c.label)}</button>`
+        )
+        .join("");
     }
 
     function countdownCardHTML(ev, now, isPast) {
@@ -584,6 +669,7 @@
       return `
         <div class="countdown-card${isPast ? " is-past" : ""}"${styleAttr}>
           <div class="days-badge">${badgeText}</div>
+          <div class="event-category">${escapeHTML(ev.categoryLabel)}</div>
           <div class="event-title">${escapeHTML(ev.title)}</div>
           ${ev.location ? `<div class="event-location">${escapeHTML(ev.location)}</div>` : ""}
           <div class="event-time">${dateFormatted} &bull; ${timeFormatted}</div>
@@ -600,7 +686,7 @@
       const now = new Date();
       const filtered = currentFilter === "all"
         ? allEvents
-        : allEvents.filter(ev => ev.category === currentFilter);
+        : allEvents.filter(ev => ev.categoryKey === currentFilter);
 
       const upcoming = filtered
         .filter(ev => ev.dateObj >= now)
@@ -681,14 +767,17 @@
     }
 
     document.addEventListener("DOMContentLoaded", () => {
-      document.querySelectorAll("[data-filter]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          document.querySelectorAll("[data-filter]").forEach(b => b.classList.remove("active"));
-          btn.classList.add("active");
+      // Category buttons are generated, so listen on their container
+      const filterWrap = document.getElementById("category-filters");
+      if (filterWrap) {
+        filterWrap.addEventListener("click", e => {
+          const btn = e.target.closest("[data-filter]");
+          if (!btn) return;
           currentFilter = btn.dataset.filter;
+          renderFilters();
           renderCountdowns();
         });
-      });
+      }
 
       const toggleBtn = document.getElementById("toggle-completed");
       if (toggleBtn) {
