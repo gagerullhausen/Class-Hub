@@ -160,10 +160,24 @@
     }
 
     /* Grids */
-    .card-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+        .card-grid {
+      display: flex;
       gap: 14px;
+      overflow-x: auto;
+      padding-bottom: 12px;
+      scroll-snap-type: x proximity;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-color: var(--border) transparent;
+    }
+
+    .card-grid > .countdown-card,
+    .card-grid > .quick-link-card {
+      flex: 0 0 260px;
+      scroll-snap-align: start;
+    }
+
+    .card-grid > .empty-state {
+      flex: 1 0 100%;
     }
 
     .countdown-card,
