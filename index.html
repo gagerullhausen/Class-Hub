@@ -23,12 +23,17 @@
       padding: 0;
     }
 
+    html {
+      background: var(--bg);
+    }
+
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.5;
       padding: 24px 16px 64px;
+      min-height: 100vh;
     }
 
     .container {
@@ -225,6 +230,12 @@
   </style>
 </head>
 <body>
+  <noscript>
+    <div class="container">
+      <div class="empty-state">This page needs JavaScript turned on to load schedules and announcements.</div>
+    </div>
+  </noscript>
+
   <div class="container">
     <div id="hub-banner"></div>
 
@@ -270,11 +281,18 @@
   <script>
     const SPREADSHEET_ID = "1ec2anOrG8niRS4IMXiYIF7E39JDP9torrEuur3i8e9o";
 
+    function sheetUrl(name) {
+      return `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(name)}`;
+    }
+
+    // Tab names must match the Google Sheet exactly.
+    // "header" is the first column title we expect, used to catch a wrong tab name
+    // (Google silently returns the first tab if a name doesn't exist).
     const SHEETS = {
-      banner: `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv&sheet=Banner`,
-      countdowns: `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv&sheet=Countdown`,
-      links: `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv&sheet=Links`,
-      announcements: `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv&sheet=Announcements`
+      banner:        { url: sheetUrl("Banner"),        header: "active" },
+      countdowns:    { url: sheetUrl("Countdown"),     header: "title" },
+      links:         { url: sheetUrl("Links"),         header: "category" },
+      announcements: { url: sheetUrl("Announcements"), header: "type" }
     };
 
     function escapeHTML(str) {
@@ -284,6 +302,12 @@
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#39;");
+    }
+
+    // Only allow normal web links (blocks javascript: and similar)
+    function safeUrl(url) {
+      const u = String(url ?? "").trim();
+      return /^https?:\/\//i.test(u) ? u : "";
     }
 
     function parseCSV(text) {
@@ -336,15 +360,24 @@
       return rows.filter(r => r.some(val => val !== ""));
     }
 
-    async function fetchSheetRows(url) {
-      const cacheBustUrl = `${url}&_=${Date.now()}`;
-      const res = await fetch(cacheBustUrl);
-      if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${url}`);
+    async function fetchSheetRows(sheet) {
+      const res = await fetch(`${sheet.url}&_=${Date.now()}`, { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${sheet.url}`);
       const csvText = await res.text();
-      if (csvText.trim().startsWith("<!DOCTYPE") || csvText.trim().startsWith("<html")) {
+      if (/^\s*<(!doctype|html)/i.test(csvText)) {
         throw new Error("Received HTML instead of CSV. Check sheet sharing permissions.");
       }
-      return parseCSV(csvText);
+      const rows = parseCSV(csvText);
+
+      // Wrong tab name check: the header row should start with the expected column title.
+      const firstHeader = (rows[0] && rows[0][0] ? rows[0][0] : "").toLowerCase();
+      if (rows.length && firstHeader !== sheet.header) {
+        console.warn(
+          `Unexpected header "${firstHeader}" (expected "${sheet.header}"). ` +
+          `Check that the tab name in the Google Sheet matches exactly.`
+        );
+      }
+      return rows;
     }
 
     // 1. Banner (Columns: Active, Message, Link_Text, Link_URL)
@@ -356,11 +389,12 @@
         const rows = await fetchSheetRows(SHEETS.banner);
         if (rows.length < 2) return;
         const [active, message, linkText, linkUrl] = rows[1];
+        const href = safeUrl(linkUrl);
 
         if (String(active).toUpperCase() === "TRUE" && message) {
           bannerEl.style.display = "block";
-          bannerEl.innerHTML = linkUrl
-            ? `<strong>Update:</strong> ${escapeHTML(message)} <a href="${escapeHTML(linkUrl)}" target="_blank" rel="noopener noreferrer">${escapeHTML(linkText || "Open")} &rarr;</a>`
+          bannerEl.innerHTML = href
+            ? `<strong>Update:</strong> ${escapeHTML(message)} <a href="${escapeHTML(href)}" target="_blank" rel="noopener noreferrer">${escapeHTML(linkText || "Open")} &rarr;</a>`
             : `<strong>Update:</strong> ${escapeHTML(message)}`;
         } else {
           bannerEl.style.display = "none";
@@ -396,11 +430,37 @@
     }
 
     // 3. Exams & Due Dates (Columns: Title, Date_ISO, Location)
+    // Accepts: 2026-12-18 09:00 | 2026-12-18T09:00 | 2026-12-18
+    //          12/18/2026 9:00:00 | 12/18/2026 9:00 AM | 12/18/2026
     function parseDateISOEntry(dateStr) {
       if (!dateStr) return null;
-      const clean = dateStr.trim().replace(" ", "T");
-      const parsed = new Date(clean);
-      return isNaN(parsed.getTime()) ? null : parsed;
+      const s = dateStr.trim();
+
+      // ISO-style: YYYY-MM-DD with optional time
+      let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+      if (m) {
+        const [, y, mo, d, h = "0", mi = "0", sec = "0"] = m;
+        const dt = new Date(+y, +mo - 1, +d, +h, +mi, +sec);
+        return isNaN(dt.getTime()) ? null : dt;
+      }
+
+      // US-style: M/D/YYYY with optional time and optional AM/PM
+      m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?/i);
+      if (m) {
+        const [, mo, d, y, h = "0", mi = "0", sec = "0", ampm] = m;
+        let hour = +h;
+        if (ampm) {
+          const pm = ampm.toUpperCase() === "PM";
+          if (pm && hour < 12) hour += 12;
+          if (!pm && hour === 12) hour = 0;
+        }
+        const dt = new Date(+y, +mo - 1, +d, hour, +mi, +sec);
+        return isNaN(dt.getTime()) ? null : dt;
+      }
+
+      // Last resort: let the browser try
+      const fallback = new Date(s);
+      return isNaN(fallback.getTime()) ? null : fallback;
     }
 
     function inferCategory(title) {
@@ -497,7 +557,7 @@
           .map(([category, title, url, description]) => ({
             tag: category || "Resource",
             title: title || "",
-            url: url || "",
+            url: safeUrl(url),
             desc: description || ""
           }))
           .filter(item => item.title && item.url);
