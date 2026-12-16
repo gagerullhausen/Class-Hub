@@ -354,6 +354,13 @@
     .card-sub {
       font-size: 0.85rem;
       color: var(--text-muted);
+      margin: 0 0 4px;
+    }
+
+    .card-date-label {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      opacity: 0.85;
       margin: 0;
     }
 
@@ -600,7 +607,7 @@
     <!-- Exams & Due Dates -->
     <div class="section-header">
       <h2 class="section-title">Exams &amp; Due Dates</h2>
-      <span class="scroll-hint">Scroll right &rarr;</span>
+      <span class="scroll-hint" id="countdown-count">Scroll right &rarr;</span>
     </div>
 
     <!-- Due Date Filters -->
@@ -763,34 +770,45 @@
       return -1;
     }
 
-    // Parse YYYY-MM-DD, MM/DD/YYYY, M/D/YY, or Month Day into local midnight Date
+    // Parse YYYY-MM-DD, MM/DD/YYYY, M/D/YY, or "Month Day" (assuming current/next school year)
     function parseFlexibleDate(raw) {
       if (!raw) return null;
-      const clean = raw.trim().split(" ")[0];
+      const trimmed = raw.trim();
+      const dateOnly = trimmed.split(/\s+at\s+|\s+\d{1,2}:\d{2}/i)[0].trim();
 
       // YYYY-MM-DD or YYYY/MM/DD
-      let m = clean.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+      let m = dateOnly.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
       if (m) {
         return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
       }
 
       // MM/DD/YYYY or M/D/YY
-      m = clean.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})$/);
+      m = dateOnly.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})$/);
       if (m) {
         let year = Number(m[3]);
         if (year < 100) year += 2000;
         return new Date(year, Number(m[1]) - 1, Number(m[2]));
       }
 
-      // Fallback native Date parse (e.g., "Jan 15, 2027")
-      const parsed = new Date(raw);
+      // If no year is provided (e.g., "Jan 15" or "1/15"), attach current year or next year if earlier in the year
+      const hasYear = /\b\d{4}\b/.test(dateOnly);
+      const now = new Date();
+      const candidateStr = hasYear ? dateOnly : `${dateOnly}, ${now.getFullYear()}`;
+      const parsed = new Date(candidateStr);
+
       if (!isNaN(parsed.getTime())) {
-        return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+        let d = new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+        const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        // If year wasn't written and date looks like spring/summer/next semester while we're in late fall/winter
+        if (!hasYear && d < todayMidnight && now.getMonth() >= 9 && d.getMonth() <= 7) {
+          d = new Date(now.getFullYear() + 1, d.getMonth(), d.getDate());
+        }
+        return d;
       }
+
       return null;
     }
 
-    // Normalize category for filter pills ("prep" | "quiz" | "exam")
     function normalizeCategory(rawCat, title = "", subtitle = "") {
       const combined = `${rawCat} ${title} ${subtitle}`.toLowerCase();
       if (combined.includes("exam") || combined.includes("nbme") || combined.includes("final") || combined.includes("midterm")) {
@@ -817,7 +835,6 @@
         const rows = await fetchSheetRows(SHEETS.banner);
         if (rows.length === 0) return;
 
-        // Supports either Row 1 header + Row 2 value, or single-cell A1 text
         if (rows.length >= 2) {
           const headers = rows[0];
           const textIdx = findColIndex(headers, ["banner", "text", "message", "update", "announcement"]);
@@ -883,19 +900,28 @@
     function renderDueDates(filter = currentFilter) {
       currentFilter = filter;
       const container = document.getElementById("due-dates-container");
+      const countEl = document.getElementById("countdown-count");
       const today = new Date();
       today.setHours(0, 0, 0, 0);
 
       const items = activeDueDates
         .map(item => {
           const target = parseFlexibleDate(item.date);
-          if (!target) return null;
+          if (!target) {
+            console.warn("Could not parse date for countdown row:", item);
+            return null;
+          }
           const diffDays = Math.round((target - today) / (1000 * 60 * 60 * 24));
-          return { ...item, diffDays };
+          return { ...item, target, diffDays };
         })
-        .filter(item => item && item.diffDays >= 0)
+        .filter(item => item !== null)
+        .filter(item => item.diffDays >= 0)
         .filter(item => filter === "all" || item.category === filter)
         .sort((a, b) => a.diffDays - b.diffDays);
+
+      countEl.textContent = items.length > 4
+        ? `${items.length} upcoming • Scroll right →`
+        : "Scroll right →";
 
       if (items.length === 0) {
         container.innerHTML = `<div class="due-card"><p class="card-sub">Nothing upcoming in this category 🎉</p></div>`;
@@ -907,12 +933,17 @@
                         item.diffDays === 1 ? "1 day left" :
                         `${item.diffDays} days left`;
         const urgentClass = item.diffDays <= 3 ? "urgent" : "";
+        const formattedDate = item.target.toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric"
+        });
 
         return `
           <div class="due-card ${urgentClass}" data-category="${item.category}">
             <div class="days-left">${dayText}</div>
             <h3 class="card-title">${item.title}</h3>
             <p class="card-sub">${item.subtitle}</p>
+            <p class="card-date-label">${formattedDate}</p>
           </div>
         `;
       }).join("");
@@ -922,20 +953,27 @@
       renderDueDates();
       try {
         const rows = await fetchSheetRows(SHEETS.countdowns);
+        console.log("Countdown sheet rows loaded:", rows);
         if (rows.length < 2) return;
 
         const headers = rows[0];
-        const titleIdx = findColIndex(headers, ["title", "event", "name", "assignment", "exam"]);
-        const subIdx = findColIndex(headers, ["subtitle", "course", "platform", "location", "details", "sub"]);
+        const titleIdx = findColIndex(headers, ["title", "event", "name", "assignment", "exam", "item"]);
+        const subIdx = findColIndex(headers, ["subtitle", "course", "platform", "location", "details", "sub", "class"]);
         const dateIdx = findColIndex(headers, ["date", "duedate", "due", "deadline", "when"]);
         const catIdx = findColIndex(headers, ["category", "type", "filter", "tag"]);
 
-        const parsedList = rows.slice(1).map(row => {
+        const parsedList = rows.slice(1).map((row, idx) => {
           const title = titleIdx !== -1 ? row[titleIdx] : (row[0] || "");
           const subtitle = subIdx !== -1 ? row[subIdx] : (row[1] || "");
           const date = dateIdx !== -1 ? row[dateIdx] : (row[2] || "");
           const rawCat = catIdx !== -1 ? row[catIdx] : (row[3] || "");
-          if (!title || !date) return null;
+
+          if (!title && !date) return null;
+          if (!title || !date) {
+            console.warn(`Countdown row ${idx + 2} missing title or date:`, row);
+            return null;
+          }
+
           return {
             title,
             subtitle,
@@ -983,7 +1021,6 @@
           const desc = descIdx !== -1 ? row[descIdx] : (row[2] || "");
           let url = urlIdx !== -1 ? row[urlIdx] : (row[3] || "");
 
-          // Fallback: find whichever column starts with http if columns are ordered differently
           if (!url || !url.startsWith("http")) {
             const httpCell = row.find(c => /^https?:\/\//i.test(c));
             if (httpCell) url = httpCell;
