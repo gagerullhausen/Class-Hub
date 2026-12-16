@@ -694,10 +694,10 @@
     };
 
     const FALLBACK_DUE_DATES = [
-      { title: "Flipped Classroom", subtitle: "TopHat", date: "2027-01-09", category: "prep" },
-      { title: "B3: W2 Q1", subtitle: "PHS-103", date: "2027-01-12", category: "quiz" },
-      { title: "B3: W3 Q2", subtitle: "PHS-103", date: "2027-01-20", category: "quiz" },
-      { title: "Flipped Classroom", subtitle: "TopHat", date: "2027-01-20", category: "prep" }
+      { title: "Flipped Classroom", subtitle: "TopHat", date: "2027-01-08 9:00:00", category: "prep" },
+      { title: "B3: W2 Q1", subtitle: "PHS-103", date: "2027-01-11 8:00:00", category: "quiz" },
+      { title: "B3: W3 Q2", subtitle: "PHS-103", date: "2027-01-19 8:00:00", category: "quiz" },
+      { title: "Flipped Classroom", subtitle: "TopHat", date: "2027-01-19 9:00:00", category: "prep" }
     ];
 
     const FALLBACK_LINKS = [
@@ -779,35 +779,61 @@
       return -1;
     }
 
-    function parseFlexibleDate(raw) {
+    // Parses "2027-01-08 9:00:00", "2027-01-08T09:00:00", "2027-01-08", or "MM/DD/YYYY HH:mm:ss"
+    function parseDateISOEntry(raw) {
       if (!raw) return null;
-      const trimmed = raw.trim();
-      const dateOnly = trimmed.split(/\s+at\s+|\s+\d{1,2}:\d{2}/i)[0].trim();
+      const s = String(raw).trim();
+      if (!s) return null;
 
-      let m = dateOnly.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
-      if (m) {
-        return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-      }
+      // Match YYYY-MM-DD optionally followed by space/T and HH:MM(:SS)
+      const isoMatch = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+      if (isoMatch) {
+        const year = Number(isoMatch[1]);
+        const month = Number(isoMatch[2]) - 1;
+        const day = Number(isoMatch[3]);
+        const hour = isoMatch[4] !== undefined ? Number(isoMatch[4]) : 0;
+        const minute = isoMatch[5] !== undefined ? Number(isoMatch[5]) : 0;
+        const second = isoMatch[6] !== undefined ? Number(isoMatch[6]) : 0;
 
-      m = dateOnly.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})$/);
-      if (m) {
-        let year = Number(m[3]);
-        if (year < 100) year += 2000;
-        return new Date(year, Number(m[1]) - 1, Number(m[2]));
-      }
+        const dateMidnight = new Date(year, month, day);
+        const hasTime = isoMatch[4] !== undefined && !(hour === 0 && minute === 0 && second === 0);
+        let timeLabel = "";
 
-      const hasYear = /\b\d{4}\b/.test(dateOnly);
-      const now = new Date();
-      const candidateStr = hasYear ? dateOnly : `${dateOnly}, ${now.getFullYear()}`;
-      const parsed = new Date(candidateStr);
-
-      if (!isNaN(parsed.getTime())) {
-        let d = new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
-        const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        if (!hasYear && d < todayMidnight && now.getMonth() >= 9 && d.getMonth() <= 7) {
-          d = new Date(now.getFullYear() + 1, d.getMonth(), d.getDate());
+        if (hasTime) {
+          const dt = new Date(year, month, day, hour, minute, second);
+          timeLabel = dt.toLocaleTimeString("en-US", {
+            hour: "numeric",
+            minute: minute === 0 ? undefined : "2-digit"
+          });
         }
-        return d;
+
+        return { dateMidnight, timeLabel };
+      }
+
+      // Match MM/DD/YYYY or M/D/YY optionally with time
+      const usMatch = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+      if (usMatch) {
+        let year = Number(usMatch[3]);
+        if (year < 100) year += 2000;
+        const month = Number(usMatch[1]) - 1;
+        const day = Number(usMatch[2]);
+        const hour = usMatch[4] !== undefined ? Number(usMatch[4]) : 0;
+        const minute = usMatch[5] !== undefined ? Number(usMatch[5]) : 0;
+        const second = usMatch[6] !== undefined ? Number(usMatch[6]) : 0;
+
+        const dateMidnight = new Date(year, month, day);
+        const hasTime = usMatch[4] !== undefined && !(hour === 0 && minute === 0 && second === 0);
+        let timeLabel = "";
+
+        if (hasTime) {
+          const dt = new Date(year, month, day, hour, minute, second);
+          timeLabel = dt.toLocaleTimeString("en-US", {
+            hour: "numeric",
+            minute: minute === 0 ? undefined : "2-digit"
+          });
+        }
+
+        return { dateMidnight, timeLabel };
       }
 
       return null;
@@ -815,13 +841,24 @@
 
     function normalizeCategory(rawCat, title = "", subtitle = "") {
       const combined = `${rawCat} ${title} ${subtitle}`.toLowerCase();
-      if (combined.includes("exam") || combined.includes("nbme") || combined.includes("final") || combined.includes("midterm")) {
+      if (
+        combined.includes("exam") ||
+        combined.includes("practical") ||
+        combined.includes("midterm") ||
+        combined.includes("nbme") ||
+        combined.includes("final")
+      ) {
         return "exam";
       }
       if (combined.includes("quiz") || /\bq\d+\b/.test(combined)) {
         return "quiz";
       }
-      if (combined.includes("prep") || combined.includes("flipped") || combined.includes("tophat") || combined.includes("tbl")) {
+      if (
+        combined.includes("prep") ||
+        combined.includes("flipped") ||
+        combined.includes("tophat") ||
+        combined.includes("tbl")
+      ) {
         return "prep";
       }
       return "prep";
@@ -913,13 +950,18 @@
 
       const items = activeDueDates
         .map(item => {
-          const target = parseFlexibleDate(item.date);
-          if (!target) {
+          const parsedDate = parseDateISOEntry(item.date);
+          if (!parsedDate) {
             console.warn("Could not parse date for countdown row:", item);
             return null;
           }
-          const diffDays = Math.round((target - today) / (1000 * 60 * 60 * 24));
-          return { ...item, target, diffDays };
+          const diffDays = Math.round((parsedDate.dateMidnight - today) / (1000 * 60 * 60 * 24));
+          return {
+            ...item,
+            target: parsedDate.dateMidnight,
+            timeLabel: parsedDate.timeLabel,
+            diffDays
+          };
         })
         .filter(item => item !== null)
         .filter(item => item.diffDays >= 0)
@@ -946,13 +988,14 @@
           month: "short",
           day: "numeric"
         });
+        const dateAndTime = item.timeLabel ? `${formattedDate} • ${item.timeLabel}` : formattedDate;
 
         return `
           <div class="due-card ${urgentClass}" data-category="${item.category}">
             <div class="days-left">${dayText}</div>
             <h3 class="card-title">${item.title}</h3>
             <p class="card-sub">${item.subtitle}</p>
-            <p class="card-date-label">${formattedDate}</p>
+            <p class="card-date-label">${dateAndTime}</p>
           </div>
         `;
       }).join("");
@@ -961,19 +1004,18 @@
     async function loadCountdowns() {
       try {
         const rows = await fetchSheetRows(SHEETS.countdowns);
-        console.log("Countdown sheet rows loaded:", rows);
         if (!rows || rows.length < 2) return;
 
         const headers = rows[0];
         const titleIdx = findColIndex(headers, ["title", "event", "name", "assignment", "exam", "item"]);
-        const subIdx = findColIndex(headers, ["subtitle", "course", "platform", "location", "details", "sub", "class"]);
-        const dateIdx = findColIndex(headers, ["date", "duedate", "due", "deadline", "when"]);
+        const dateIdx = findColIndex(headers, ["dateiso", "date", "duedate", "due", "deadline", "when"]);
+        const subIdx = findColIndex(headers, ["location", "subtitle", "course", "platform", "details", "sub", "class"]);
         const catIdx = findColIndex(headers, ["category", "type", "filter", "tag"]);
 
         const parsedList = rows.slice(1).map((row, idx) => {
           const title = titleIdx !== -1 ? row[titleIdx] : (row[0] || "");
-          const subtitle = subIdx !== -1 ? row[subIdx] : (row[1] || "");
-          const date = dateIdx !== -1 ? row[dateIdx] : (row[2] || "");
+          const date = dateIdx !== -1 ? row[dateIdx] : (row[1] || "");
+          const subtitle = subIdx !== -1 ? row[subIdx] : (row[2] || "");
           const rawCat = catIdx !== -1 ? row[catIdx] : (row[3] || "");
 
           if (!title && !date) return null;
@@ -1136,7 +1178,6 @@
       setTimeout(() => modal.classList.remove("open"), 1800);
     });
 
-    // Immediate Fallback Render first, then async sheet sync
     createSnow();
     applyBanner(FALLBACK_BANNER);
     applyHeadsUp(FALLBACK_HEADS_UP);
