@@ -216,7 +216,8 @@
       flex-shrink: 0;
     }
 
-    .badge-errata { background: rgba(244, 63, 94, 0.22); color: #fda4af; }
+    .badge-errata,
+    .badge-important { background: rgba(244, 63, 94, 0.22); color: #fda4af; }
     .badge-schedule { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
     .badge-resource { background: var(--accent-soft); color: #e2e8f0; border: 1px solid var(--accent-border); }
 
@@ -592,8 +593,8 @@
     <!-- Single-Line Heads-Up Log Directly Below Welcome Banner -->
     <div class="heads-up-single" id="heads-up-single">
       <span class="heads-up-heading">Heads-Up Log:</span>
-      <span class="badge badge-errata" id="heads-up-badge">Slide Errata</span>
-      <div class="heads-up-line-text" id="heads-up-text"></div>
+      <span class="badge badge-resource" id="heads-up-badge">Loading</span>
+      <div class="heads-up-line-text" id="heads-up-text">Checking for latest announcement...</div>
     </div>
 
     <!-- Exams & Due Dates -->
@@ -653,35 +654,41 @@
 
   <script>
     // =========================================================================
-    // 1. EDITABLE DATA & GOOGLE SHEETS CONFIG
+    // 1. GOOGLE SHEETS CSV FEEDS & FORM LINKS
     // =========================================================================
 
-    const BANNER_TEXT = "Update: Welcome to the Class of 2030 Hub!";
+    const SHEETS = {
+      banner:
+        "https://docs.google.com/spreadsheets/d/e/2PACX-1vS2bRT4RVNbz1wKT8a-cIaUlFMSnuT1a75QKyMnSCmIxJXl-Al9Ly5yJSLm_TZM07KiWL_xeLdozuGe/pub?gid=0&single=true&output=csv",
+      headsUp:
+        "https://docs.google.com/spreadsheets/d/e/2PACX-1vS2bRT4RVNbz1wKT8a-cIaUlFMSnuT1a75QKyMnSCmIxJXl-Al9Ly5yJSLm_TZM07KiWL_xeLdozuGe/pub?gid=307119834&single=true&output=csv",
+      countdowns:
+        "https://docs.google.com/spreadsheets/d/e/2PACX-1vS2bRT4RVNbz1wKT8a-cIaUlFMSnuT1a75QKyMnSCmIxJXl-Al9Ly5yJSLm_TZM07KiWL_xeLdozuGe/pub?gid=1427896368&single=true&output=csv",
+      links:
+        "https://docs.google.com/spreadsheets/d/e/2PACX-1vS2bRT4RVNbz1wKT8a-cIaUlFMSnuT1a75QKyMnSCmIxJXl-Al9Ly5yJSLm_TZM07KiWL_xeLdozuGe/pub?gid=372714623&single=true&output=csv"
+    };
 
-    // Connected to your published Google Sheets tab (Row 1 = headers: type, label, date, text; Row 2 = announcement)
-    const HEADS_UP_SHEET_CSV_URL =
-      "https://docs.google.com/spreadsheets/d/e/2PACX-1vS2bRT4RVNbz1wKT8a-cIaUlFMSnuT1a75QKyMnSCmIxJXl-Al9Ly5yJSLm_TZM07KiWL_xeLdozuGe/pub?gid=307119834&single=true&output=csv";
+    const GOOGLE_FORM_URL =
+      "https://docs.google.com/forms/d/e/1FAIpQLSfEreyaR3Y9FLLNWXQpX9zJIvr_ZF4D9UHJiUTemOoA5UqqkA/viewform?usp=publish-editor";
 
-    // Fallback if the CSV URL is temporarily unreachable
-    // type options: "errata" | "schedule" | "resource"
-    const FALLBACK_HEADS_UP_ANNOUNCEMENT = {
+    // Fallbacks if a sheet is temporarily unreachable
+    const FALLBACK_BANNER = "Update: Welcome to the Class of 2030 Hub!";
+
+    const FALLBACK_HEADS_UP = {
       type: "errata",
       label: "Slide Errata",
       date: "Dec 16",
       text: "Carbohydrates Part 2: Slide 18 rate-limiting enzyme is phosphofructokinase-1 (PFK-1)."
     };
 
-    // category options: "prep" | "quiz" | "exam"
-    // date format: "YYYY-MM-DD" (automatically calculates days left)
-    const DUE_DATES = [
+    const FALLBACK_DUE_DATES = [
       { title: "Flipped Classroom", subtitle: "TopHat", date: "2027-01-09", category: "prep" },
       { title: "B3: W2 Q1", subtitle: "PHS-103", date: "2027-01-12", category: "quiz" },
       { title: "B3: W3 Q2", subtitle: "PHS-103", date: "2027-01-20", category: "quiz" },
-      { title: "Flipped Classroom", subtitle: "TopHat", date: "2027-01-20", category: "prep" },
-      { title: "Block 3 Final Exam", subtitle: "NBME / Comprehensive", date: "2027-02-05", category: "exam" }
+      { title: "Flipped Classroom", subtitle: "TopHat", date: "2027-01-20", category: "prep" }
     ];
 
-    const QUICK_LINKS = [
+    const FALLBACK_LINKS = [
       {
         tag: "Daily",
         title: "Elentra Portal",
@@ -696,103 +703,197 @@
       }
     ];
 
-    const GOOGLE_FORM_URL =
-      "https://docs.google.com/forms/d/e/1FAIpQLSfEreyaR3Y9FLLNWXQpX9zJIvr_ZF4D9UHJiUTemOoA5UqqkA/viewform?usp=publish-editor";
-
     // =========================================================================
-    // 2. RENDERING & INTERACTIVITY LOGIC (NO NEED TO EDIT BELOW)
+    // 2. CSV PARSING & FETCH HELPERS
     // =========================================================================
 
-    document.getElementById("main-banner").textContent = BANNER_TEXT;
     document.getElementById("direct-form-link").href = GOOGLE_FORM_URL;
+    let activeDueDates = [...FALLBACK_DUE_DATES];
+    let currentFilter = "all";
 
-    function applyHeadsUpAnnouncement(announcement) {
-      const validTypes = ["errata", "schedule", "resource"];
-      const safeType = validTypes.includes((announcement.type || "").toLowerCase().trim())
-        ? announcement.type.toLowerCase().trim()
-        : "resource";
-      const badge = document.getElementById("heads-up-badge");
-      const textEl = document.getElementById("heads-up-text");
-
-      badge.className = `badge badge-${safeType}`;
-      badge.textContent = announcement.label || "Heads-Up";
-      const datePrefix = announcement.date ? `<span class="heads-up-date">[${announcement.date}]</span>` : "";
-      textEl.innerHTML = `${datePrefix}${announcement.text || ""}`;
-    }
-
-    // Parse a CSV row handling quoted commas
-    function parseCSVLine(line) {
-      const result = [];
+    function parseCSV(text) {
+      const rows = [];
+      let row = [];
       let current = "";
       let inQuotes = false;
-      for (let i = 0; i < line.length; i++) {
-        const ch = line[i];
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const next = text[i + 1];
+
         if (ch === '"') {
-          if (inQuotes && line[i + 1] === '"') {
+          if (inQuotes && next === '"') {
             current += '"';
             i++;
           } else {
             inQuotes = !inQuotes;
           }
         } else if (ch === "," && !inQuotes) {
-          result.push(current.trim());
+          row.push(current.trim());
+          current = "";
+        } else if ((ch === "\r" || ch === "\n") && !inQuotes) {
+          if (ch === "\r" && next === "\n") i++;
+          row.push(current.trim());
+          if (row.some(cell => cell !== "")) rows.push(row);
+          row = [];
           current = "";
         } else {
           current += ch;
         }
       }
-      result.push(current.trim());
-      return result;
+      row.push(current.trim());
+      if (row.some(cell => cell !== "")) rows.push(row);
+      return rows;
     }
 
-    async function loadHeadsUpFromSheet() {
-      applyHeadsUpAnnouncement(FALLBACK_HEADS_UP_ANNOUNCEMENT);
-      if (!HEADS_UP_SHEET_CSV_URL) return;
+    async function fetchSheetRows(url) {
+      const sep = url.includes("?") ? "&" : "?";
+      const res = await fetch(`${url}${sep}_t=${Date.now()}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const csv = await res.text();
+      return parseCSV(csv);
+    }
 
+    function findColIndex(headers, candidates) {
+      const normalized = headers.map(h => h.toLowerCase().replace(/[^a-z0-9]/g, ""));
+      for (const cand of candidates) {
+        const idx = normalized.indexOf(cand);
+        if (idx !== -1) return idx;
+      }
+      return -1;
+    }
+
+    // Parse YYYY-MM-DD, MM/DD/YYYY, M/D/YY, or Month Day into local midnight Date
+    function parseFlexibleDate(raw) {
+      if (!raw) return null;
+      const clean = raw.trim().split(" ")[0];
+
+      // YYYY-MM-DD or YYYY/MM/DD
+      let m = clean.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+      if (m) {
+        return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+      }
+
+      // MM/DD/YYYY or M/D/YY
+      m = clean.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})$/);
+      if (m) {
+        let year = Number(m[3]);
+        if (year < 100) year += 2000;
+        return new Date(year, Number(m[1]) - 1, Number(m[2]));
+      }
+
+      // Fallback native Date parse (e.g., "Jan 15, 2027")
+      const parsed = new Date(raw);
+      if (!isNaN(parsed.getTime())) {
+        return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+      }
+      return null;
+    }
+
+    // Normalize category for filter pills ("prep" | "quiz" | "exam")
+    function normalizeCategory(rawCat, title = "", subtitle = "") {
+      const combined = `${rawCat} ${title} ${subtitle}`.toLowerCase();
+      if (combined.includes("exam") || combined.includes("nbme") || combined.includes("final") || combined.includes("midterm")) {
+        return "exam";
+      }
+      if (combined.includes("quiz") || /\bq\d+\b/.test(combined)) {
+        return "quiz";
+      }
+      if (combined.includes("prep") || combined.includes("flipped") || combined.includes("tophat") || combined.includes("tbl")) {
+        return "prep";
+      }
+      return "prep";
+    }
+
+    // =========================================================================
+    // 3. LOAD EACH SECTION FROM GOOGLE SHEETS
+    // =========================================================================
+
+    // A. Banner (gid=0)
+    async function loadBanner() {
+      const bannerEl = document.getElementById("main-banner");
+      bannerEl.textContent = FALLBACK_BANNER;
       try {
-        const sep = HEADS_UP_SHEET_CSV_URL.includes("?") ? "&" : "?";
-        const res = await fetch(`${HEADS_UP_SHEET_CSV_URL}${sep}_t=${Date.now()}`);
-        if (!res.ok) return;
-        const csvText = await res.text();
-        const lines = csvText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-        if (lines.length < 2) return;
+        const rows = await fetchSheetRows(SHEETS.banner);
+        if (rows.length === 0) return;
 
-        const headers = parseCSVLine(lines[0]).map(h => h.toLowerCase());
-        const row = parseCSVLine(lines[1]);
-
-        const getCol = (name, fallbackIndex) => {
-          const idx = headers.indexOf(name);
-          return idx !== -1 && row[idx] !== undefined ? row[idx] : (row[fallbackIndex] || "");
-        };
-
-        const parsed = {
-          type: getCol("type", 0),
-          label: getCol("label", 1),
-          date: getCol("date", 2),
-          text: getCol("text", 3)
-        };
-
-        if (parsed.text) {
-          applyHeadsUpAnnouncement(parsed);
+        // Supports either Row 1 header + Row 2 value, or single-cell A1 text
+        if (rows.length >= 2) {
+          const headers = rows[0];
+          const textIdx = findColIndex(headers, ["banner", "text", "message", "update", "announcement"]);
+          const val = textIdx !== -1 ? rows[1][textIdx] : rows[1].find(c => c !== "");
+          if (val) bannerEl.textContent = val;
+        } else if (rows[0][0]) {
+          bannerEl.textContent = rows[0][0];
         }
       } catch (err) {
-        console.warn("Could not load Heads-Up sheet, using fallback:", err);
+        console.warn("Banner sheet fallback:", err);
       }
     }
 
-    // Render Due Dates with automatic day calculation
-    function renderDueDates(filter = "all") {
+    // B. Single-Line Heads-Up Log (gid=307119834)
+    function applyHeadsUp(item) {
+      const rawType = (item.type || "").toLowerCase().trim();
+      let badgeClass = "badge-resource";
+      if (rawType.includes("errata") || rawType.includes("important") || rawType.includes("urgent")) {
+        badgeClass = "badge-errata";
+      } else if (rawType.includes("sched") || rawType.includes("time") || rawType.includes("warn")) {
+        badgeClass = "badge-schedule";
+      }
+
+      const badgeEl = document.getElementById("heads-up-badge");
+      const textEl = document.getElementById("heads-up-text");
+      badgeEl.className = `badge ${badgeClass}`;
+      badgeEl.textContent = item.label || item.type || "Heads-Up";
+
+      const datePrefix = item.date ? `<span class="heads-up-date">[${item.date}]</span>` : "";
+      textEl.innerHTML = `${datePrefix}${item.text || ""}`;
+    }
+
+    async function loadHeadsUp() {
+      applyHeadsUp(FALLBACK_HEADS_UP);
+      try {
+        const rows = await fetchSheetRows(SHEETS.headsUp);
+        if (rows.length < 2) return;
+
+        const headers = rows[0];
+        const row = rows[1];
+
+        const typeIdx = findColIndex(headers, ["type", "severity", "status"]);
+        const labelIdx = findColIndex(headers, ["label", "tag", "badge", "category"]);
+        const dateIdx = findColIndex(headers, ["date", "timestamp", "time", "posted"]);
+        const textIdx = findColIndex(headers, ["text", "message", "announcement", "note", "details"]);
+
+        const parsed = {
+          type: typeIdx !== -1 ? row[typeIdx] : (row[0] || ""),
+          label: labelIdx !== -1 ? row[labelIdx] : (row[1] || ""),
+          date: dateIdx !== -1 ? row[dateIdx] : (row[2] || ""),
+          text: textIdx !== -1 ? row[textIdx] : (row[3] || "")
+        };
+
+        if (parsed.text || parsed.label) {
+          applyHeadsUp(parsed);
+        }
+      } catch (err) {
+        console.warn("Heads-Up sheet fallback:", err);
+      }
+    }
+
+    // C. Exams & Due Dates / Countdowns (gid=1427896368)
+    function renderDueDates(filter = currentFilter) {
+      currentFilter = filter;
       const container = document.getElementById("due-dates-container");
       const today = new Date();
       today.setHours(0, 0, 0, 0);
 
-      const items = DUE_DATES
+      const items = activeDueDates
         .map(item => {
-          const target = new Date(item.date + "T00:00:00");
-          const diffDays = Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+          const target = parseFlexibleDate(item.date);
+          if (!target) return null;
+          const diffDays = Math.round((target - today) / (1000 * 60 * 60 * 24));
           return { ...item, diffDays };
         })
-        .filter(item => item.diffDays >= 0)
+        .filter(item => item && item.diffDays >= 0)
         .filter(item => filter === "all" || item.category === filter)
         .sort((a, b) => a.diffDays - b.diffDays);
 
@@ -817,10 +918,45 @@
       }).join("");
     }
 
-    // Render Quick Links
-    function renderQuickLinks() {
+    async function loadCountdowns() {
+      renderDueDates();
+      try {
+        const rows = await fetchSheetRows(SHEETS.countdowns);
+        if (rows.length < 2) return;
+
+        const headers = rows[0];
+        const titleIdx = findColIndex(headers, ["title", "event", "name", "assignment", "exam"]);
+        const subIdx = findColIndex(headers, ["subtitle", "course", "platform", "location", "details", "sub"]);
+        const dateIdx = findColIndex(headers, ["date", "duedate", "due", "deadline", "when"]);
+        const catIdx = findColIndex(headers, ["category", "type", "filter", "tag"]);
+
+        const parsedList = rows.slice(1).map(row => {
+          const title = titleIdx !== -1 ? row[titleIdx] : (row[0] || "");
+          const subtitle = subIdx !== -1 ? row[subIdx] : (row[1] || "");
+          const date = dateIdx !== -1 ? row[dateIdx] : (row[2] || "");
+          const rawCat = catIdx !== -1 ? row[catIdx] : (row[3] || "");
+          if (!title || !date) return null;
+          return {
+            title,
+            subtitle,
+            date,
+            category: normalizeCategory(rawCat, title, subtitle)
+          };
+        }).filter(Boolean);
+
+        if (parsedList.length > 0) {
+          activeDueDates = parsedList;
+          renderDueDates(currentFilter);
+        }
+      } catch (err) {
+        console.warn("Countdowns sheet fallback:", err);
+      }
+    }
+
+    // D. Quick Links (gid=372714623)
+    function renderQuickLinks(linksList) {
       const container = document.getElementById("quick-links-container");
-      container.innerHTML = QUICK_LINKS.map(link => `
+      container.innerHTML = linksList.map(link => `
         <a class="link-card" href="${link.url}" target="_blank" rel="noopener noreferrer">
           <div class="link-tag">${link.tag}</div>
           <h3 class="link-title">${link.title}</h3>
@@ -829,7 +965,46 @@
       `).join("");
     }
 
-    // Generate Gentle Falling Snowflakes
+    async function loadLinks() {
+      renderQuickLinks(FALLBACK_LINKS);
+      try {
+        const rows = await fetchSheetRows(SHEETS.links);
+        if (rows.length < 2) return;
+
+        const headers = rows[0];
+        const tagIdx = findColIndex(headers, ["tag", "category", "label", "group"]);
+        const titleIdx = findColIndex(headers, ["title", "name", "linkname", "site"]);
+        const descIdx = findColIndex(headers, ["desc", "description", "subtitle", "details", "notes"]);
+        const urlIdx = findColIndex(headers, ["url", "link", "href", "website"]);
+
+        const parsedLinks = rows.slice(1).map(row => {
+          const tag = tagIdx !== -1 ? row[tagIdx] : (row[0] || "Resource");
+          const title = titleIdx !== -1 ? row[titleIdx] : (row[1] || "");
+          const desc = descIdx !== -1 ? row[descIdx] : (row[2] || "");
+          let url = urlIdx !== -1 ? row[urlIdx] : (row[3] || "");
+
+          // Fallback: find whichever column starts with http if columns are ordered differently
+          if (!url || !url.startsWith("http")) {
+            const httpCell = row.find(c => /^https?:\/\//i.test(c));
+            if (httpCell) url = httpCell;
+          }
+
+          if (!title || !url) return null;
+          return { tag: tag || "Resource", title, desc, url };
+        }).filter(Boolean);
+
+        if (parsedLinks.length > 0) {
+          renderQuickLinks(parsedLinks);
+        }
+      } catch (err) {
+        console.warn("Links sheet fallback:", err);
+      }
+    }
+
+    // =========================================================================
+    // 4. UI INTERACTIVITY (SNOW, FILTERS, THEME, SUGGESTION MODAL)
+    // =========================================================================
+
     function createSnow() {
       const snowLayer = document.getElementById("snow-layer");
       const count = 28;
@@ -855,7 +1030,7 @@
       });
     });
 
-    // Theme Accent Toggle (Saved in localStorage)
+    // Theme Accent Toggle
     const savedTheme = localStorage.getItem("hub-accent-theme") || "default";
     if (savedTheme !== "default") {
       document.documentElement.setAttribute("data-theme", savedTheme);
@@ -919,11 +1094,12 @@
       setTimeout(() => modal.classList.remove("open"), 1800);
     });
 
-    // Initial Render
+    // Initial Render & Sheet Sync
     createSnow();
-    loadHeadsUpFromSheet();
-    renderDueDates();
-    renderQuickLinks();
+    loadBanner();
+    loadHeadsUp();
+    loadCountdowns();
+    loadLinks();
   </script>
 </body>
 </html>
