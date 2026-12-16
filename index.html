@@ -43,6 +43,22 @@
         opacity: 0;
       }
     }
+
+    /* Clean dark scrollbar for horizontal rows */
+    .no-scrollbar::-webkit-scrollbar {
+      height: 6px;
+    }
+    .no-scrollbar::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+      border-radius: 9999px;
+    }
+    .no-scrollbar::-webkit-scrollbar-thumb {
+      background: rgba(71, 85, 105, 0.6);
+      border-radius: 9999px;
+    }
+    .no-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.85);
+    }
   </style>
 </head>
 <body class="christmas-bg text-slate-100 min-h-screen font-sans antialiased relative overflow-x-hidden">
@@ -89,10 +105,13 @@
     <!-- Dynamic Alert Banner -->
     <div id="alert-banner" class="hidden rounded-xl bg-amber-500/15 backdrop-blur-md border border-amber-500/30 p-4 text-amber-200 text-sm"></div>
 
-    <!-- Exam Countdowns -->
+    <!-- Exam Countdowns (Single Horizontal Scrolling Row) -->
     <section>
-      <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">Exams &amp; Due Dates</h2>
-      <div id="countdown-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-4"></div>
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Exams &amp; Due Dates</h2>
+        <span class="text-[11px] text-slate-500">Scroll right →</span>
+      </div>
+      <div id="countdown-grid" class="flex overflow-x-auto gap-4 pb-2.5 snap-x no-scrollbar"></div>
     </section>
 
     <!-- Quick Links -->
@@ -165,19 +184,22 @@
         el.classList.remove('hidden');
       }
 
-      // 2. Load Countdowns
+      // 2. Load Countdowns (Sorted chronologically in a single horizontal row)
       const countdowns = await fetchCSV(SHEET_URLS.countdowns);
       const cdGrid = document.getElementById('countdown-grid');
-      countdowns.filter(c => c.Title && c.Date_ISO).forEach(item => {
-        const diffDays = Math.ceil((new Date(item.Date_ISO) - new Date()) / (1000 * 60 * 60 * 24));
-        const badge = diffDays > 0 ? `${diffDays} days left` : diffDays === 0 ? 'Today' : 'Completed';
-        cdGrid.innerHTML += `
-          <div class="rounded-xl bg-slate-900/75 backdrop-blur-md border border-slate-800/90 p-4">
-            <div class="text-xs text-emerald-400 font-medium">${badge}</div>
-            <div class="text-lg font-semibold text-white mt-1">${item.Title}</div>
-            <div class="text-xs text-slate-400 mt-1">${item.Location || ''}</div>
-          </div>`;
-      });
+      countdowns
+        .filter(c => c.Title && c.Date_ISO)
+        .sort((a, b) => new Date(a.Date_ISO) - new Date(b.Date_ISO))
+        .forEach(item => {
+          const diffDays = Math.ceil((new Date(item.Date_ISO) - new Date()) / (1000 * 60 * 60 * 24));
+          const badge = diffDays > 0 ? `${diffDays} days left` : diffDays === 0 ? 'Today' : 'Completed';
+          cdGrid.innerHTML += `
+            <div class="w-60 sm:w-64 shrink-0 snap-start rounded-xl bg-slate-900/75 backdrop-blur-md border border-slate-800/90 p-4">
+              <div class="text-xs text-emerald-400 font-medium">${badge}</div>
+              <div class="text-lg font-semibold text-white mt-1">${item.Title}</div>
+              <div class="text-xs text-slate-400 mt-1">${item.Location || ''}</div>
+            </div>`;
+        });
 
       // 3. Load Quick Links
       const links = await fetchCSV(SHEET_URLS.links);
