@@ -600,8 +600,10 @@
     <!-- Single-Line Heads-Up Log Directly Below Welcome Banner -->
     <div class="heads-up-single" id="heads-up-single">
       <span class="heads-up-heading">Heads-Up Log:</span>
-      <span class="badge badge-resource" id="heads-up-badge">Loading</span>
-      <div class="heads-up-line-text" id="heads-up-text">Checking for latest announcement...</div>
+      <span class="badge badge-errata" id="heads-up-badge">Slide Errata</span>
+      <div class="heads-up-line-text" id="heads-up-text">
+        <span class="heads-up-date">[Dec 16]</span>Carbohydrates Part 2: Slide 18 rate-limiting enzyme is phosphofructokinase-1 (PFK-1).
+      </div>
     </div>
 
     <!-- Exams & Due Dates -->
@@ -660,6 +662,10 @@
   </div>
 
   <script>
+    window.addEventListener("error", (e) => {
+      console.error("Class Hub runtime error:", e.message || e);
+    });
+
     // =========================================================================
     // 1. GOOGLE SHEETS CSV FEEDS & FORM LINKS
     // =========================================================================
@@ -678,7 +684,6 @@
     const GOOGLE_FORM_URL =
       "https://docs.google.com/forms/d/e/1FAIpQLSfEreyaR3Y9FLLNWXQpX9zJIvr_ZF4D9UHJiUTemOoA5UqqkA/viewform?usp=publish-editor";
 
-    // Fallbacks if a sheet is temporarily unreachable
     const FALLBACK_BANNER = "Update: Welcome to the Class of 2030 Hub!";
 
     const FALLBACK_HEADS_UP = {
@@ -754,10 +759,14 @@
     }
 
     async function fetchSheetRows(url) {
+      if (!url || !url.startsWith("http")) throw new Error("Invalid sheet URL");
       const sep = url.includes("?") ? "&" : "?";
-      const res = await fetch(`${url}${sep}_t=${Date.now()}`);
+      const res = await fetch(`${url}${sep}_t=${Date.now()}`, { cache: "no-store" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const csv = await res.text();
+      if (/^\s*<!doctype html|<html/i.test(csv)) {
+        throw new Error("Received HTML instead of CSV");
+      }
       return parseCSV(csv);
     }
 
@@ -770,19 +779,16 @@
       return -1;
     }
 
-    // Parse YYYY-MM-DD, MM/DD/YYYY, M/D/YY, or "Month Day" (assuming current/next school year)
     function parseFlexibleDate(raw) {
       if (!raw) return null;
       const trimmed = raw.trim();
       const dateOnly = trimmed.split(/\s+at\s+|\s+\d{1,2}:\d{2}/i)[0].trim();
 
-      // YYYY-MM-DD or YYYY/MM/DD
       let m = dateOnly.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
       if (m) {
         return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
       }
 
-      // MM/DD/YYYY or M/D/YY
       m = dateOnly.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})$/);
       if (m) {
         let year = Number(m[3]);
@@ -790,7 +796,6 @@
         return new Date(year, Number(m[1]) - 1, Number(m[2]));
       }
 
-      // If no year is provided (e.g., "Jan 15" or "1/15"), attach current year or next year if earlier in the year
       const hasYear = /\b\d{4}\b/.test(dateOnly);
       const now = new Date();
       const candidateStr = hasYear ? dateOnly : `${dateOnly}, ${now.getFullYear()}`;
@@ -799,7 +804,6 @@
       if (!isNaN(parsed.getTime())) {
         let d = new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
         const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        // If year wasn't written and date looks like spring/summer/next semester while we're in late fall/winter
         if (!hasYear && d < todayMidnight && now.getMonth() >= 9 && d.getMonth() <= 7) {
           d = new Date(now.getFullYear() + 1, d.getMonth(), d.getDate());
         }
@@ -827,28 +831,29 @@
     // 3. LOAD EACH SECTION FROM GOOGLE SHEETS
     // =========================================================================
 
-    // A. Banner (gid=0)
-    async function loadBanner() {
+    function applyBanner(text) {
       const bannerEl = document.getElementById("main-banner");
-      bannerEl.textContent = FALLBACK_BANNER;
+      if (bannerEl && text) bannerEl.textContent = text;
+    }
+
+    async function loadBanner() {
       try {
         const rows = await fetchSheetRows(SHEETS.banner);
-        if (rows.length === 0) return;
+        if (!rows || rows.length === 0) return;
 
         if (rows.length >= 2) {
           const headers = rows[0];
           const textIdx = findColIndex(headers, ["banner", "text", "message", "update", "announcement"]);
           const val = textIdx !== -1 ? rows[1][textIdx] : rows[1].find(c => c !== "");
-          if (val) bannerEl.textContent = val;
+          if (val) applyBanner(val);
         } else if (rows[0][0]) {
-          bannerEl.textContent = rows[0][0];
+          applyBanner(rows[0][0]);
         }
       } catch (err) {
         console.warn("Banner sheet fallback:", err);
       }
     }
 
-    // B. Single-Line Heads-Up Log (gid=307119834)
     function applyHeadsUp(item) {
       const rawType = (item.type || "").toLowerCase().trim();
       let badgeClass = "badge-resource";
@@ -860,6 +865,8 @@
 
       const badgeEl = document.getElementById("heads-up-badge");
       const textEl = document.getElementById("heads-up-text");
+      if (!badgeEl || !textEl) return;
+
       badgeEl.className = `badge ${badgeClass}`;
       badgeEl.textContent = item.label || item.type || "Heads-Up";
 
@@ -868,10 +875,9 @@
     }
 
     async function loadHeadsUp() {
-      applyHeadsUp(FALLBACK_HEADS_UP);
       try {
         const rows = await fetchSheetRows(SHEETS.headsUp);
-        if (rows.length < 2) return;
+        if (!rows || rows.length < 2) return;
 
         const headers = rows[0];
         const row = rows[1];
@@ -896,11 +902,12 @@
       }
     }
 
-    // C. Exams & Due Dates / Countdowns (gid=1427896368)
     function renderDueDates(filter = currentFilter) {
       currentFilter = filter;
       const container = document.getElementById("due-dates-container");
       const countEl = document.getElementById("countdown-count");
+      if (!container) return;
+
       const today = new Date();
       today.setHours(0, 0, 0, 0);
 
@@ -919,9 +926,11 @@
         .filter(item => filter === "all" || item.category === filter)
         .sort((a, b) => a.diffDays - b.diffDays);
 
-      countEl.textContent = items.length > 4
-        ? `${items.length} upcoming • Scroll right →`
-        : "Scroll right →";
+      if (countEl) {
+        countEl.textContent = items.length > 4
+          ? `${items.length} upcoming • Scroll right →`
+          : "Scroll right →";
+      }
 
       if (items.length === 0) {
         container.innerHTML = `<div class="due-card"><p class="card-sub">Nothing upcoming in this category 🎉</p></div>`;
@@ -950,11 +959,10 @@
     }
 
     async function loadCountdowns() {
-      renderDueDates();
       try {
         const rows = await fetchSheetRows(SHEETS.countdowns);
         console.log("Countdown sheet rows loaded:", rows);
-        if (rows.length < 2) return;
+        if (!rows || rows.length < 2) return;
 
         const headers = rows[0];
         const titleIdx = findColIndex(headers, ["title", "event", "name", "assignment", "exam", "item"]);
@@ -991,9 +999,9 @@
       }
     }
 
-    // D. Quick Links (gid=372714623)
     function renderQuickLinks(linksList) {
       const container = document.getElementById("quick-links-container");
+      if (!container) return;
       container.innerHTML = linksList.map(link => `
         <a class="link-card" href="${link.url}" target="_blank" rel="noopener noreferrer">
           <div class="link-tag">${link.tag}</div>
@@ -1004,10 +1012,9 @@
     }
 
     async function loadLinks() {
-      renderQuickLinks(FALLBACK_LINKS);
       try {
         const rows = await fetchSheetRows(SHEETS.links);
-        if (rows.length < 2) return;
+        if (!rows || rows.length < 2) return;
 
         const headers = rows[0];
         const tagIdx = findColIndex(headers, ["tag", "category", "label", "group"]);
@@ -1044,6 +1051,7 @@
 
     function createSnow() {
       const snowLayer = document.getElementById("snow-layer");
+      if (!snowLayer) return;
       const count = 28;
       for (let i = 0; i < count; i++) {
         const flake = document.createElement("div");
@@ -1058,7 +1066,6 @@
       }
     }
 
-    // Filter Pill Listeners
     document.querySelectorAll("#filter-bar .filter-pill").forEach(pill => {
       pill.addEventListener("click", () => {
         document.querySelectorAll("#filter-bar .filter-pill").forEach(p => p.classList.remove("active"));
@@ -1067,7 +1074,6 @@
       });
     });
 
-    // Theme Accent Toggle
     const savedTheme = localStorage.getItem("hub-accent-theme") || "default";
     if (savedTheme !== "default") {
       document.documentElement.setAttribute("data-theme", savedTheme);
@@ -1088,7 +1094,6 @@
       });
     });
 
-    // Fun Suggestion Box Modal
     const funPrompts = [
       "Spot a broken link or wrong quiz date? Page the webmaster before everyone shows up to the wrong room.",
       "Have a high-yield mnemonic, shared Anki deck, or resource the whole class needs? Drop it here.",
@@ -1131,8 +1136,13 @@
       setTimeout(() => modal.classList.remove("open"), 1800);
     });
 
-    // Initial Render & Sheet Sync
+    // Immediate Fallback Render first, then async sheet sync
     createSnow();
+    applyBanner(FALLBACK_BANNER);
+    applyHeadsUp(FALLBACK_HEADS_UP);
+    renderDueDates("all");
+    renderQuickLinks(FALLBACK_LINKS);
+
     loadBanner();
     loadHeadsUp();
     loadCountdowns();
