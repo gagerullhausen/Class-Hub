@@ -7,13 +7,13 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
   <style>
-    /* Deep winter night gradient with subtle evergreen & cranberry glow */
-    .christmas-bg {
+    /* Deep winter night gradient with warm fireplace & evergreen glow */
+    .hearth-bg {
       background:
-        radial-gradient(circle at 15% 15%, rgba(16, 185, 129, 0.14), transparent 40%),
-        radial-gradient(circle at 85% 20%, rgba(225, 29, 72, 0.13), transparent 42%),
-        radial-gradient(circle at 50% 90%, rgba(245, 158, 11, 0.08), transparent 45%),
-        linear-gradient(180deg, #040b14 0%, #07131f 50%, #050a12 100%);
+        radial-gradient(circle at 82% 88%, rgba(249, 115, 22, 0.16), transparent 36%),
+        radial-gradient(circle at 18% 16%, rgba(16, 185, 129, 0.12), transparent 42%),
+        radial-gradient(circle at 85% 20%, rgba(225, 29, 72, 0.10), transparent 40%),
+        linear-gradient(180deg, #040b14 0%, #07131f 55%, #060b14 100%);
     }
 
     /* Gentle falling snowflakes */
@@ -44,6 +44,85 @@
       }
     }
 
+    @keyframes flameFlicker {
+      0%, 100% {
+        transform: scaleY(1) scaleX(1);
+        opacity: 0.92;
+      }
+      25% {
+        transform: scaleY(1.08) scaleX(0.95) translateY(-1px);
+        opacity: 1;
+      }
+      50% {
+        transform: scaleY(0.94) scaleX(1.04) translateY(1px);
+        opacity: 0.85;
+      }
+      75% {
+        transform: scaleY(1.05) scaleX(0.97) translateY(-1px);
+        opacity: 0.96;
+      }
+    }
+
+    @keyframes emberFloat {
+      0% {
+        transform: translateY(0) translateX(0) scale(1);
+        opacity: 0;
+      }
+      20% {
+        opacity: 0.85;
+      }
+      80% {
+        opacity: 0.5;
+      }
+      100% {
+        transform: translateY(-48px) translateX(10px) scale(0.3);
+        opacity: 0;
+      }
+    }
+
+    @keyframes ornamentTwinkle {
+      0%, 100% {
+        opacity: 0.45;
+        transform: scale(0.92);
+      }
+      50% {
+        opacity: 1;
+        transform: scale(1.12);
+      }
+    }
+
+    .flame-outer {
+      transform-origin: center bottom;
+      animation: flameFlicker 1.4s ease-in-out infinite;
+    }
+
+    .flame-inner {
+      transform-origin: center bottom;
+      animation: flameFlicker 0.95s ease-in-out infinite reverse;
+    }
+
+    .ember {
+      animation: emberFloat 2.8s ease-out infinite;
+    }
+
+    .twinkle-1 {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: ornamentTwinkle 2.2s ease-in-out infinite;
+    }
+
+    .twinkle-2 {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: ornamentTwinkle 2.8s ease-in-out infinite 0.7s;
+    }
+
+    .twinkle-3 {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: ornamentTwinkle 2.4s ease-in-out infinite 1.3s;
+    }
+
     /* Clean dark scrollbar for horizontal rows */
     .no-scrollbar::-webkit-scrollbar {
       height: 6px;
@@ -61,10 +140,80 @@
     }
   </style>
 </head>
-<body class="christmas-bg text-slate-100 min-h-screen font-sans antialiased relative overflow-x-hidden">
+<body class="hearth-bg text-slate-100 min-h-screen font-sans antialiased relative overflow-x-hidden">
 
   <!-- Snowfall Container -->
   <div id="snow-container" class="fixed inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden="true"></div>
+
+  <!-- Cozy Animated Tree & Fireplace Corner Scene -->
+  <div class="fixed inset-x-0 bottom-0 pointer-events-none z-0 flex justify-end px-4 sm:px-10 opacity-55 sm:opacity-70" aria-hidden="true">
+    <svg viewBox="0 0 340 165" class="w-64 sm:w-80 h-auto drop-shadow-[0_0_24px_rgba(249,115,22,0.22)]">
+      <!-- Floor / Rug Line -->
+      <ellipse cx="175" cy="156" rx="150" ry="7" fill="rgba(15, 23, 42, 0.85)" />
+
+      <!-- Christmas Tree on the Left -->
+      <g transform="translate(26, 18)">
+        <!-- Star -->
+        <polygon class="twinkle-1" points="42,2 45,10 53,10 47,15 49,23 42,18 35,23 37,15 31,10 39,10" fill="#fbbf24" />
+        <!-- Tree Tiers -->
+        <polygon points="42,18 18,54 66,54" fill="#065f46" />
+        <polygon points="42,40 12,84 72,84" fill="#047857" />
+        <polygon points="42,66 6,118 78,118" fill="#064e3b" />
+        <!-- Trunk -->
+        <rect x="36" y="118" width="12" height="18" rx="2" fill="#451a03" />
+        <!-- Twinkling Ornaments -->
+        <circle class="twinkle-1" cx="34" cy="46" r="3" fill="#fb7185" />
+        <circle class="twinkle-2" cx="50" cy="50" r="3" fill="#fbbf24" />
+        <circle class="twinkle-3" cx="28" cy="74" r="3.2" fill="#38bdf8" />
+        <circle class="twinkle-1" cx="46" cy="72" r="3" fill="#f43f5e" />
+        <circle class="twinkle-2" cx="56" cy="80" r="2.8" fill="#fde047" />
+        <circle class="twinkle-3" cx="22" cy="104" r="3.2" fill="#fbbf24" />
+        <circle class="twinkle-1" cx="42" cy="100" r="3.2" fill="#fb7185" />
+        <circle class="twinkle-2" cx="62" cy="106" r="3" fill="#34d399" />
+      </g>
+
+      <!-- Fireplace on the Right -->
+      <g transform="translate(132, 46)">
+        <!-- Mantel -->
+        <rect x="0" y="14" width="174" height="12" rx="3" fill="#1e293b" stroke="#334155" stroke-width="1.2" />
+        <!-- Stockings on Mantel -->
+        <g transform="translate(24, 26)">
+          <rect x="0" y="0" width="8" height="14" rx="2" fill="#e11d48" />
+          <path d="M0,11 L8,11 L11,17 L2,17 Z" fill="#e11d48" />
+          <rect x="-1" y="-2" width="10" height="4" rx="1.5" fill="#f8fafc" />
+        </g>
+        <g transform="translate(46, 26)">
+          <rect x="0" y="0" width="8" height="14" rx="2" fill="#059669" />
+          <path d="M0,11 L8,11 L11,17 L2,17 Z" fill="#059669" />
+          <rect x="-1" y="-2" width="10" height="4" rx="1.5" fill="#f8fafc" />
+        </g>
+
+        <!-- Hearth Surround -->
+        <rect x="12" y="26" width="150" height="84" rx="4" fill="#0f172a" stroke="#334155" stroke-width="1.2" />
+        <!-- Firebox Arch -->
+        <path d="M44,110 L44,68 C44,48 130,48 130,68 L130,110 Z" fill="#090d16" />
+
+        <!-- Firelight Glow -->
+        <ellipse cx="87" cy="92" rx="34" ry="18" fill="rgba(249, 115, 22, 0.24)" />
+
+        <!-- Logs -->
+        <rect x="62" y="101" width="50" height="7" rx="3" transform="rotate(-7 87 104)" fill="#5c2d16" />
+        <rect x="62" y="101" width="50" height="7" rx="3" transform="rotate(7 87 104)" fill="#78350f" />
+
+        <!-- Animated Flames -->
+        <path class="flame-outer" d="M87,56 C98,70 105,82 101,96 C99,103 93,106 87,106 C81,106 75,103 73,96 C69,82 78,68 87,56 Z" fill="#f97316" />
+        <path class="flame-inner" d="M87,71 C93,80 96,88 94,97 C92,102 90,105 87,105 C84,105 82,102 80,97 C78,89 82,80 87,71 Z" fill="#fde047" />
+
+        <!-- Floating Embers -->
+        <circle class="ember" cx="79" cy="76" r="1.8" fill="#fb923c" style="animation-delay: 0s;" />
+        <circle class="ember" cx="92" cy="72" r="1.5" fill="#fde047" style="animation-delay: 0.9s;" />
+        <circle class="ember" cx="86" cy="68" r="1.7" fill="#f97316" style="animation-delay: 1.8s;" />
+
+        <!-- Base Hearth Slab -->
+        <rect x="4" y="108" width="166" height="6" rx="2" fill="#1e293b" />
+      </g>
+    </svg>
+  </div>
 
   <!-- Passcode Lock Screen -->
   <div id="lock-screen" class="relative z-10 min-h-screen flex items-center justify-center px-4">
@@ -185,7 +334,6 @@
       const clean = String(rawValue || '').trim();
       if (!clean) return new Date(NaN);
 
-      // Match YYYY-MM-DD with optional space or 'T' and single/double-digit hour
       const match = clean.match(/^(\d{4}-\d{2}-\d{2})(?:[T\s](\d{1,2})(:\d{2}(?::\d{2})?))?/);
       if (match) {
         const datePart = match[1];
