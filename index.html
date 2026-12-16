@@ -184,9 +184,17 @@
     function parseSheetDate(rawValue) {
       const clean = String(rawValue || '').trim();
       if (!clean) return new Date(NaN);
-      const hasTime = clean.includes('T') || clean.includes(' ');
-      const isoLike = hasTime ? clean.replace(' ', 'T') : `${clean}T00:00:00`;
-      return new Date(isoLike);
+
+      // Match YYYY-MM-DD with optional space or 'T' and single/double-digit hour
+      const match = clean.match(/^(\d{4}-\d{2}-\d{2})(?:[T\s](\d{1,2})(:\d{2}(?::\d{2})?))?/);
+      if (match) {
+        const datePart = match[1];
+        const hourPart = match[2] ? match[2].padStart(2, '0') : '00';
+        const restTime = match[3] || ':00:00';
+        return new Date(`${datePart}T${hourPart}${restTime}`);
+      }
+
+      return new Date(clean);
     }
 
     async function initDashboard() {
