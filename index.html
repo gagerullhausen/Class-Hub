@@ -1,256 +1,543 @@
-<script>
-  const SPREADSHEET_ID = "1ec2anOrG8niRS4IMXiYIF7E39JDP9torrEuur3i8e9o";
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UNR Med Class of 2030 Hub</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-hover: #273549;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --banner-bg: #1d4ed8;
+    }
 
-  // Uses gviz/tq CSV endpoint (works cleanly on GitHub Pages without blank-tab /pub caching issues,
-  // provided the sheet is shared as "Anyone with the link can view").
-  const SHEETS = {
-    banner: `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv&sheet=Banner`,
-    countdowns: `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv&sheet=Countdown`,
-    links: `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv&sheet=Links`,
-    announcements: `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv&sheet=Announcements`
-  };
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
-  // --- CSV Parser (handles quoted values, commas inside descriptions, and CRLF/LF) ---
-  function parseCSV(text) {
-    const rows = [];
-    let row = [];
-    let cell = "";
-    let inQuotes = false;
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px 16px 64px;
+    }
 
-    for (let i = 0; i < text.length; i++) {
-      const char = text[i];
-      const next = text[i + 1];
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
 
-      if (inQuotes) {
-        if (char === '"' && next === '"') {
-          cell += '"';
-          i++;
-        } else if (char === '"') {
-          inQuotes = false;
+    /* Banner */
+    #hub-banner {
+      display: none;
+      background: var(--banner-bg);
+      color: #ffffff;
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-bottom: 24px;
+      font-size: 0.95rem;
+    }
+
+    #hub-banner a {
+      color: #ffffff;
+      font-weight: 600;
+      text-decoration: underline;
+      margin-left: 6px;
+    }
+
+    header {
+      margin-bottom: 28px;
+    }
+
+    header h1 {
+      font-size: 1.85rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin-top: 4px;
+    }
+
+    section {
+      margin-bottom: 36px;
+    }
+
+    .section-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .section-header h2 {
+      font-size: 1.2rem;
+      font-weight: 600;
+    }
+
+    #upcoming-count {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-left: 8px;
+      font-weight: 400;
+    }
+
+    /* Filter Pills */
+    .filter-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .filter-btn {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .filter-btn:hover {
+      color: var(--text);
+      border-color: var(--accent);
+    }
+
+    .filter-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* Announcements */
+    #announcements-container {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .headsup-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      font-size: 0.94rem;
+    }
+
+    .headsup-badge {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+
+    /* Grids */
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 14px;
+    }
+
+    .countdown-card,
+    .quick-link-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .quick-link-card {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+    }
+
+    .quick-link-card:hover {
+      background: var(--surface-hover);
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+
+    .days-badge,
+    .link-tag {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 3px 8px;
+      border-radius: 6px;
+      margin-bottom: 10px;
+    }
+
+    .event-title,
+    .link-title {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .event-location,
+    .event-time,
+    .link-desc {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .event-time {
+      margin-top: 4px;
+    }
+
+    .empty-state {
+      grid-column: 1 / -1;
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div id="hub-banner"></div>
+
+    <header>
+      <h1>Class of 2030 Hub</h1>
+      <p>Centralized schedules, deadlines, announcements, and class resources</p>
+    </header>
+
+    <section>
+      <div class="section-header">
+        <h2>Heads-Up &amp; Announcements</h2>
+      </div>
+      <div id="announcements-container">
+        <div class="empty-state">Loading announcements...</div>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-header">
+        <h2>Upcoming Exams &amp; Due Dates <span id="upcoming-count"></span></h2>
+        <div class="filter-group">
+          <button class="filter-btn active" data-filter="all">All</button>
+          <button class="filter-btn" data-filter="exams">Exams</button>
+          <button class="filter-btn" data-filter="quizzes">Quizzes</button>
+          <button class="filter-btn" data-filter="flipped">Flipped / Prep</button>
+        </div>
+      </div>
+      <div id="countdown-grid" class="card-grid">
+        <div class="empty-state">Loading countdowns...</div>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-header">
+        <h2>Quick Links</h2>
+      </div>
+      <div id="quick-links-grid" class="card-grid">
+        <div class="empty-state">Loading links...</div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const SPREADSHEET_ID = "1ec2anOrG8niRS4IMXiYIF7E39JDP9torrEuur3i8e9o";
+
+    const SHEETS = {
+      banner: `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv&sheet=Banner`,
+      countdowns: `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv&sheet=Countdown`,
+      links: `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv&sheet=Links`,
+      announcements: `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv&sheet=Announcements`
+    };
+
+    function escapeHTML(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function parseCSV(text) {
+      const rows = [];
+      let row = [];
+      let cell = "";
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+        const next = text[i + 1];
+
+        if (inQuotes) {
+          if (char === '"' && next === '"') {
+            cell += '"';
+            i++;
+          } else if (char === '"') {
+            inQuotes = false;
+          } else {
+            cell += char;
+          }
         } else {
-          cell += char;
-        }
-      } else {
-        if (char === '"') {
-          inQuotes = true;
-        } else if (char === ",") {
-          row.push(cell.trim());
-          cell = "";
-        } else if (char === "\r" && next === "\n") {
-          row.push(cell.trim());
-          rows.push(row);
-          row = [];
-          cell = "";
-          i++;
-        } else if (char === "\n" || char === "\r") {
-          row.push(cell.trim());
-          rows.push(row);
-          row = [];
-          cell = "";
-        } else {
-          cell += char;
+          if (char === '"') {
+            inQuotes = true;
+          } else if (char === ",") {
+            row.push(cell.trim());
+            cell = "";
+          } else if (char === "\r" && next === "\n") {
+            row.push(cell.trim());
+            rows.push(row);
+            row = [];
+            cell = "";
+            i++;
+          } else if (char === "\n" || char === "\r") {
+            row.push(cell.trim());
+            rows.push(row);
+            row = [];
+            cell = "";
+          } else {
+            cell += char;
+          }
         }
       }
+
+      if (cell.length > 0 || row.length > 0) {
+        row.push(cell.trim());
+        rows.push(row);
+      }
+
+      return rows.filter(r => r.some(val => val !== ""));
     }
 
-    if (cell.length > 0 || row.length > 0) {
-      row.push(cell.trim());
-      rows.push(row);
+    async function fetchSheetRows(url) {
+      const cacheBustUrl = `${url}&_=${Date.now()}`;
+      const res = await fetch(cacheBustUrl);
+      if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${url}`);
+      const csvText = await res.text();
+      if (csvText.trim().startsWith("<!DOCTYPE") || csvText.trim().startsWith("<html")) {
+        throw new Error("Received HTML instead of CSV. Check sheet sharing permissions.");
+      }
+      return parseCSV(csvText);
     }
 
-    return rows.filter(r => r.some(val => val !== ""));
-  }
-
-  async function fetchSheetRows(url) {
-    const cacheBustUrl = `${url}&_=${Date.now()}`;
-    const res = await fetch(cacheBustUrl, { cache: "no-store" });
-    if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${url}`);
-    const csvText = await res.text();
-    if (csvText.trim().startsWith("<!DOCTYPE") || csvText.trim().startsWith("<html")) {
-      throw new Error("Received HTML instead of CSV. Check sheet sharing permissions.");
-    }
-    return parseCSV(csvText);
-  }
-
-  // --- 1. Banner (Columns: Active, Message, Link_Text, Link_URL) ---
-  async function loadBanner() {
-    try {
-      const rows = await fetchSheetRows(SHEETS.banner);
-      if (rows.length < 2) return;
-      const [active, message, linkText, linkUrl] = rows[1];
+    // 1. Banner (Columns: Active, Message, Link_Text, Link_URL)
+    async function loadBanner() {
       const bannerEl = document.getElementById("hub-banner");
       if (!bannerEl) return;
 
-      if (String(active).toUpperCase() === "TRUE" && message) {
-        bannerEl.style.display = "block";
-        bannerEl.innerHTML = linkUrl
-          ? `<strong>Update:</strong> ${message} <a href="${linkUrl}" target="_blank" rel="noopener">${linkText || "Open"} &rarr;</a>`
-          : `<strong>Update:</strong> ${message}`;
-      } else {
-        bannerEl.style.display = "none";
+      try {
+        const rows = await fetchSheetRows(SHEETS.banner);
+        if (rows.length < 2) return;
+        const [active, message, linkText, linkUrl] = rows[1];
+
+        if (String(active).toUpperCase() === "TRUE" && message) {
+          bannerEl.style.display = "block";
+          bannerEl.innerHTML = linkUrl
+            ? `<strong>Update:</strong> ${escapeHTML(message)} <a href="${escapeHTML(linkUrl)}" target="_blank" rel="noopener noreferrer">${escapeHTML(linkText || "Open")} &rarr;</a>`
+            : `<strong>Update:</strong> ${escapeHTML(message)}`;
+        } else {
+          bannerEl.style.display = "none";
+        }
+      } catch (err) {
+        console.error("Banner load error:", err);
       }
-    } catch (err) {
-      console.error("Banner load error:", err);
     }
-  }
 
-  // --- 2. Heads-Up Log / Announcements (Columns: type, label, date, text) ---
-  async function loadAnnouncements() {
-    try {
-      const rows = await fetchSheetRows(SHEETS.announcements);
+    // 2. Announcements (Columns: type, label, date, text)
+    async function loadAnnouncements() {
       const container = document.getElementById("announcements-container");
-      if (!container || rows.length < 2) return;
+      if (!container) return;
 
-      const items = rows.slice(1).map(([type, label, date, text]) => {
-        const badge = (label || type || "INFO").toUpperCase();
-        const dateTag = date ? `[${date.split(" ")[0]}] ` : "";
-        return `<div class="headsup-item"><span class="headsup-badge">${badge}</span> <span>${dateTag}${text || ""}</span></div>`;
-      });
+      try {
+        const rows = await fetchSheetRows(SHEETS.announcements);
+        if (rows.length < 2) {
+          container.innerHTML = `<div class="empty-state">No announcements posted yet.</div>`;
+          return;
+        }
 
-      container.innerHTML = items.join("");
-    } catch (err) {
-      console.error("Announcements load error:", err);
-    }
-  }
-
-  // --- 3. Exams & Due Dates (Columns: Title, Date_ISO, Location) ---
-  function parseDateISOEntry(dateStr) {
-    if (!dateStr) return null;
-    const clean = dateStr.trim().replace(" ", "T");
-    const parsed = new Date(clean);
-    return isNaN(parsed.getTime()) ? null : parsed;
-  }
-
-  function inferCategory(title) {
-    const t = title.toLowerCase();
-    if (t.includes("flipped") || t.includes("prep")) return "flipped";
-    if (t.includes("quiz") || /\bq\d+\b/.test(t)) return "quizzes";
-    return "exams";
-  }
-
-  let allEvents = [];
-
-  async function loadCountdowns() {
-    try {
-      const rows = await fetchSheetRows(SHEETS.countdowns);
-      const now = new Date();
-
-      allEvents = rows
-        .slice(1)
-        .map(([title, dateISO, location]) => {
-          const dateObj = parseDateISOEntry(dateISO);
-          if (!title || !dateObj || dateObj < now) return null;
-          return {
-            title,
-            dateObj,
-            location: location || "",
-            category: inferCategory(title)
-          };
-        })
-        .filter(Boolean)
-        .sort((a, b) => a.dateObj - b.dateObj);
-
-      renderCountdowns("all");
-    } catch (err) {
-      console.error("Countdowns load error:", err);
-    }
-  }
-
-  function renderCountdowns(filter = "all") {
-    const grid = document.getElementById("countdown-grid");
-    const countLabel = document.getElementById("upcoming-count");
-    if (!grid) return;
-
-    const filtered = filter === "all"
-      ? allEvents
-      : allEvents.filter(ev => ev.category === filter);
-
-    if (countLabel) {
-      countLabel.textContent = `${filtered.length} upcoming`;
-    }
-
-    if (filtered.length === 0) {
-      grid.innerHTML = `<div class="empty-state">No upcoming events in this category.</div>`;
-      return;
-    }
-
-    const now = new Date();
-    grid.innerHTML = filtered
-      .map(ev => {
-        const diffDays = Math.max(0, Math.ceil((ev.dateObj - now) / (1000 * 60 * 60 * 24)));
-        const dateFormatted = ev.dateObj.toLocaleDateString("en-US", {
-          month: "short",
-          day: "numeric"
-        });
-        const timeFormatted = ev.dateObj.toLocaleTimeString("en-US", {
-          hour: "numeric",
-          minute: "2-digit"
+        const items = rows.slice(1).map(([type, label, date, text]) => {
+          const badge = escapeHTML((label || type || "INFO").toUpperCase());
+          const dateTag = date ? `[${escapeHTML(date.split(" ")[0])}] ` : "";
+          return `<div class="headsup-item"><span class="headsup-badge">${badge}</span> <span>${dateTag}${escapeHTML(text || "")}</span></div>`;
         });
 
-        return `
-          <div class="countdown-card">
-            <div class="days-badge">${diffDays} ${diffDays === 1 ? "day" : "days"} left</div>
-            <div class="event-title">${ev.title}</div>
-            ${ev.location ? `<div class="event-location">${ev.location}</div>` : ""}
-            <div class="event-time">${dateFormatted} &bull; ${timeFormatted}</div>
-          </div>
-        `;
-      })
-      .join("");
-  }
+        container.innerHTML = items.join("");
+      } catch (err) {
+        console.error("Announcements load error:", err);
+        container.innerHTML = `<div class="empty-state">Unable to load announcements from Google Sheets.</div>`;
+      }
+    }
 
-  // --- 4. Quick Links (Columns: Category, Title, URL, Description) — 100% Sheet-Driven ---
-  async function loadLinks() {
-    const grid = document.getElementById("quick-links-grid");
-    if (!grid) return;
+    // 3. Exams & Due Dates (Columns: Title, Date_ISO, Location)
+    function parseDateISOEntry(dateStr) {
+      if (!dateStr) return null;
+      const clean = dateStr.trim().replace(" ", "T");
+      const parsed = new Date(clean);
+      return isNaN(parsed.getTime()) ? null : parsed;
+    }
 
-    try {
-      const rows = await fetchSheetRows(SHEETS.links);
-      const links = rows
-        .slice(1)
-        .map(([category, title, url, description]) => ({
-          tag: category || "Resource",
-          title: title || "",
-          url: url || "",
-          desc: description || ""
-        }))
-        .filter(item => item.title && item.url);
+    function inferCategory(title) {
+      const t = title.toLowerCase();
+      if (t.includes("flipped") || t.includes("prep")) return "flipped";
+      if (t.includes("quiz") || /\bq\d+\b/.test(t)) return "quizzes";
+      return "exams";
+    }
 
-      if (links.length === 0) {
-        grid.innerHTML = `<div class="empty-state">No quick links found in the Links tab.</div>`;
+    let allEvents = [];
+
+    async function loadCountdowns() {
+      const grid = document.getElementById("countdown-grid");
+      try {
+        const rows = await fetchSheetRows(SHEETS.countdowns);
+        const now = new Date();
+
+        allEvents = rows
+          .slice(1)
+          .map(([title, dateISO, location]) => {
+            const dateObj = parseDateISOEntry(dateISO);
+            if (!title || !dateObj || dateObj < now) return null;
+            return {
+              title,
+              dateObj,
+              location: location || "",
+              category: inferCategory(title)
+            };
+          })
+          .filter(Boolean)
+          .sort((a, b) => a.dateObj - b.dateObj);
+
+        renderCountdowns("all");
+      } catch (err) {
+        console.error("Countdowns load error:", err);
+        if (grid) {
+          grid.innerHTML = `<div class="empty-state">Unable to load countdowns from Google Sheets.</div>`;
+        }
+      }
+    }
+
+    function renderCountdowns(filter = "all") {
+      const grid = document.getElementById("countdown-grid");
+      const countLabel = document.getElementById("upcoming-count");
+      if (!grid) return;
+
+      const filtered = filter === "all"
+        ? allEvents
+        : allEvents.filter(ev => ev.category === filter);
+
+      if (countLabel) {
+        countLabel.textContent = `${filtered.length} upcoming`;
+      }
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="empty-state">No upcoming events in this category.</div>`;
         return;
       }
 
-      grid.innerHTML = links
-        .map(
-          link => `
-          <a class="quick-link-card" href="${link.url}" target="_blank" rel="noopener noreferrer">
-            <div class="link-tag">${link.tag}</div>
-            <div class="link-title">${link.title}</div>
-            <div class="link-desc">${link.desc}</div>
-          </a>
-        `
-        )
+      const now = new Date();
+      grid.innerHTML = filtered
+        .map(ev => {
+          const diffDays = Math.max(0, Math.ceil((ev.dateObj - now) / (1000 * 60 * 60 * 24)));
+          const dateFormatted = ev.dateObj.toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric"
+          });
+          const timeFormatted = ev.dateObj.toLocaleTimeString("en-US", {
+            hour: "numeric",
+            minute: "2-digit"
+          });
+
+          return `
+            <div class="countdown-card">
+              <div class="days-badge">${diffDays} ${diffDays === 1 ? "day" : "days"} left</div>
+              <div class="event-title">${escapeHTML(ev.title)}</div>
+              ${ev.location ? `<div class="event-location">${escapeHTML(ev.location)}</div>` : ""}
+              <div class="event-time">${dateFormatted} &bull; ${timeFormatted}</div>
+            </div>
+          `;
+        })
         .join("");
-    } catch (err) {
-      console.error("Links load error:", err);
-      grid.innerHTML = `<div class="empty-state">Unable to load links from Google Sheets.</div>`;
     }
-  }
 
-  // --- Filter Buttons & Initialization ---
-  document.addEventListener("DOMContentLoaded", () => {
-    document.querySelectorAll("[data-filter]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll("[data-filter]").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        renderCountdowns(btn.dataset.filter);
+    // 4. Quick Links (Columns: Category, Title, URL, Description)
+    async function loadLinks() {
+      const grid = document.getElementById("quick-links-grid");
+      if (!grid) return;
+
+      try {
+        const rows = await fetchSheetRows(SHEETS.links);
+        const links = rows
+          .slice(1)
+          .map(([category, title, url, description]) => ({
+            tag: category || "Resource",
+            title: title || "",
+            url: url || "",
+            desc: description || ""
+          }))
+          .filter(item => item.title && item.url);
+
+        if (links.length === 0) {
+          grid.innerHTML = `<div class="empty-state">No quick links found in the Links tab.</div>`;
+          return;
+        }
+
+        grid.innerHTML = links
+          .map(
+            link => `
+            <a class="quick-link-card" href="${escapeHTML(link.url)}" target="_blank" rel="noopener noreferrer">
+              <div class="link-tag">${escapeHTML(link.tag)}</div>
+              <div class="link-title">${escapeHTML(link.title)}</div>
+              <div class="link-desc">${escapeHTML(link.desc)}</div>
+            </a>
+          `
+          )
+          .join("");
+      } catch (err) {
+        console.error("Links load error:", err);
+        grid.innerHTML = `<div class="empty-state">Unable to load links from Google Sheets.</div>`;
+      }
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      document.querySelectorAll("[data-filter]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("[data-filter]").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          renderCountdowns(btn.dataset.filter);
+        });
       });
-    });
 
-    loadBanner();
-    loadAnnouncements();
-    loadCountdowns();
-    loadLinks();
-  });
-</script>
+      loadBanner();
+      loadAnnouncements();
+      loadCountdowns();
+      loadLinks();
+    });
+  </script>
+</body>
+</html>
