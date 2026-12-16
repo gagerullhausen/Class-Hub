@@ -1,1193 +1,256 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Class Hub | Single Source of Truth</title>
-  <style>
-    :root {
-      /* Default Theme: Cosmic Indigo */
-      --accent: #6366f1;
-      --accent-soft: rgba(99, 102, 241, 0.16);
-      --accent-border: rgba(99, 102, 241, 0.45);
-      --bg-base: #090d1a;
-      --bg-card: rgba(20, 27, 48, 0.76);
-      --bg-card-hover: rgba(28, 37, 64, 0.88);
-      --text-main: #f8fafc;
-      --text-muted: #94a3b8;
-      --banner-bg: rgba(161, 138, 66, 0.18);
-      --banner-border: rgba(212, 184, 92, 0.45);
-      --banner-text: #fde68a;
-    }
-
-    /* Theme Variations */
-    [data-theme="surgery"] {
-      --accent: #10b981;
-      --accent-soft: rgba(16, 185, 129, 0.16);
-      --accent-border: rgba(16, 185, 129, 0.45);
-    }
-
-    [data-theme="cardio"] {
-      --accent: #f43f5e;
-      --accent-soft: rgba(244, 63, 94, 0.16);
-      --accent-border: rgba(244, 63, 94, 0.45);
-    }
-
-    [data-theme="caffeine"] {
-      --accent: #f59e0b;
-      --accent-soft: rgba(245, 158, 11, 0.16);
-      --accent-border: rgba(245, 158, 11, 0.45);
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      margin: 0;
-      min-height: 100vh;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      color: var(--text-main);
-      background-color: var(--bg-base);
-      background-image:
-        radial-gradient(circle at 20% 20%, rgba(56, 78, 152, 0.28) 0%, transparent 45%),
-        radial-gradient(circle at 80% 75%, rgba(88, 56, 142, 0.22) 0%, transparent 50%),
-        radial-gradient(1px 1px at 15% 30%, rgba(255,255,255,0.45) 50%, transparent 100%),
-        radial-gradient(1.5px 1.5px at 72% 18%, rgba(255,255,255,0.35) 50%, transparent 100%),
-        radial-gradient(1px 1px at 45% 65%, rgba(255,255,255,0.4) 50%, transparent 100%),
-        radial-gradient(1.5px 1.5px at 88% 52%, rgba(255,255,255,0.3) 50%, transparent 100%);
-      padding: 36px 24px 110px;
-      position: relative;
-      overflow-x: hidden;
-    }
-
-    /* Snowflakes Layer */
-    .snow-layer {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 1;
-      overflow: hidden;
-    }
-
-    .snowflake {
-      position: absolute;
-      top: -12px;
-      color: rgba(255, 255, 255, 0.75);
-      user-select: none;
-      animation: fall linear infinite;
-    }
-
-    @keyframes fall {
-      0% {
-        transform: translateY(-12px) translateX(0);
-      }
-      50% {
-        transform: translateY(50vh) translateX(14px);
-      }
-      100% {
-        transform: translateY(105vh) translateX(-10px);
-      }
-    }
-
-    /* Corner Tree & Presents */
-    .corner-scene {
-      position: fixed;
-      left: 14px;
-      bottom: 10px;
-      width: 148px;
-      height: 176px;
-      pointer-events: none;
-      z-index: 2;
-      filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.55));
-    }
-
-    .container {
-      position: relative;
-      z-index: 5;
-      max-width: 1060px;
-      margin: 0 auto;
-    }
-
-    /* Header & Theme Switcher */
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 16px;
-      flex-wrap: wrap;
-      margin-bottom: 22px;
-    }
-
-    h1 {
-      margin: 0 0 6px;
-      font-size: 1.75rem;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-    }
-
-    .subtitle {
-      margin: 0;
-      color: var(--text-muted);
-      font-size: 0.95rem;
-    }
-
-    .theme-controls {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      background: var(--bg-card);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      padding: 8px 14px;
-      border-radius: 999px;
-      backdrop-filter: blur(8px);
-    }
-
-    .theme-label {
-      font-size: 0.75rem;
-      color: var(--text-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-    }
-
-    .theme-dot {
-      width: 16px;
-      height: 16px;
-      border-radius: 50%;
-      border: 2px solid transparent;
-      cursor: pointer;
-      padding: 0;
-      transition: transform 0.15s ease, border-color 0.15s ease;
-    }
-
-    .theme-dot:hover {
-      transform: scale(1.18);
-    }
-
-    .theme-dot.active {
-      border-color: #ffffff;
-      transform: scale(1.18);
-    }
-
-    /* Top Announcement Banner */
-    .update-banner {
-      background: var(--banner-bg);
-      border: 1px solid var(--banner-border);
-      color: var(--banner-text);
-      padding: 14px 18px;
-      border-radius: 10px;
-      font-size: 0.95rem;
-      margin-bottom: 12px;
-      backdrop-filter: blur(6px);
-    }
-
-    /* Single-Line Heads-Up Log Directly Below Welcome Banner */
-    .heads-up-single {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      background: var(--bg-card);
-      border: 1px solid var(--accent-border);
-      border-radius: 10px;
-      padding: 11px 16px;
-      margin-bottom: 28px;
-      backdrop-filter: blur(8px);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .heads-up-heading {
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.07em;
-      text-transform: uppercase;
-      color: var(--text-muted);
-      flex-shrink: 0;
-    }
-
-    .badge {
-      font-size: 0.68rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      padding: 3px 8px;
-      border-radius: 6px;
-      flex-shrink: 0;
-    }
-
-    .badge-errata,
-    .badge-important { background: rgba(244, 63, 94, 0.22); color: #fda4af; }
-    .badge-schedule { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
-    .badge-resource { background: var(--accent-soft); color: #e2e8f0; border: 1px solid var(--accent-border); }
-
-    .heads-up-line-text {
-      font-size: 0.88rem;
-      color: #e2e8f0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .heads-up-date {
-      color: var(--text-muted);
-      font-weight: 600;
-      margin-right: 6px;
-    }
-
-    /* Section Headings */
-    .section-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
-      margin-bottom: 14px;
-    }
-
-    .section-title {
-      margin: 0;
-      font-size: 0.8rem;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: #cbd5e1;
-    }
-
-    .scroll-hint {
-      font-size: 0.78rem;
-      color: var(--text-muted);
-    }
-
-    /* Filter Pills */
-    .filter-bar {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-bottom: 14px;
-    }
-
-    .filter-pill {
-      background: var(--bg-card);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      color: var(--text-muted);
-      padding: 6px 14px;
-      border-radius: 999px;
-      font-size: 0.82rem;
-      font-weight: 500;
-      cursor: pointer;
-      transition: all 0.18s ease;
-      text-decoration: none;
-    }
-
-    .filter-pill:hover,
-    .filter-pill.active {
-      background: var(--accent-soft);
-      border-color: var(--accent);
-      color: var(--text-main);
-    }
-
-    /* Horizontal Countdown Cards */
-    .cards-row {
-      display: flex;
-      gap: 16px;
-      overflow-x: auto;
-      padding-bottom: 12px;
-      margin-bottom: 30px;
-      scrollbar-width: thin;
-      scrollbar-color: var(--accent) rgba(255, 255, 255, 0.06);
-    }
-
-    .cards-row::-webkit-scrollbar {
-      height: 6px;
-    }
-
-    .cards-row::-webkit-scrollbar-track {
-      background: rgba(255, 255, 255, 0.05);
-      border-radius: 999px;
-    }
-
-    .cards-row::-webkit-scrollbar-thumb {
-      background: var(--accent);
-      border-radius: 999px;
-    }
-
-    .due-card {
-      flex: 0 0 265px;
-      background: var(--bg-card);
-      border: 1px solid var(--accent-border);
-      border-radius: 12px;
-      padding: 18px 20px;
-      backdrop-filter: blur(8px);
-      transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
-    }
-
-    .due-card:hover {
-      transform: translateY(-2px);
-      background: var(--bg-card-hover);
-    }
-
-    .due-card.urgent {
-      border-color: #f43f5e;
-      box-shadow: 0 0 18px rgba(244, 63, 94, 0.18);
-    }
-
-    .days-left {
-      font-size: 0.85rem;
-      font-weight: 700;
-      color: #a5b4fc;
-      margin-bottom: 8px;
-    }
-
-    [data-theme="surgery"] .days-left { color: #6ee7b7; }
-    [data-theme="cardio"] .days-left { color: #fda4af; }
-    [data-theme="caffeine"] .days-left { color: #fcd34d; }
-    .due-card.urgent .days-left { color: #fda4af; }
-
-    .card-title {
-      font-size: 1.15rem;
-      font-weight: 700;
-      margin: 0 0 6px;
-      color: var(--text-main);
-    }
-
-    .card-sub {
-      font-size: 0.85rem;
-      color: var(--text-muted);
-      margin: 0 0 4px;
-    }
-
-    .card-date-label {
-      font-size: 0.76rem;
-      color: var(--text-muted);
-      opacity: 0.85;
-      margin: 0;
-    }
-
-    /* Quick Links Grid */
-    .links-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
-      gap: 16px;
-    }
-
-    .link-card {
-      display: block;
-      text-decoration: none;
-      background: var(--bg-card);
-      border: 1px solid var(--accent-border);
-      border-radius: 12px;
-      padding: 18px 20px;
-      backdrop-filter: blur(8px);
-      transition: transform 0.18s ease, background 0.18s ease;
-    }
-
-    .link-card:hover {
-      transform: translateY(-2px);
-      background: var(--bg-card-hover);
-    }
-
-    .link-tag {
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: #f472b6;
-      margin-bottom: 6px;
-    }
-
-    .link-title {
-      font-size: 1.05rem;
-      font-weight: 700;
-      color: var(--text-main);
-      margin: 0 0 6px;
-    }
-
-    .link-desc {
-      font-size: 0.85rem;
-      color: var(--text-muted);
-      margin: 0;
-      line-height: 1.4;
-    }
-
-    /* Fun Suggestion Box FAB & Modal */
-    .suggestion-fab {
-      position: fixed;
-      bottom: 24px;
-      right: 24px;
-      background: var(--accent);
-      color: #ffffff;
-      border: none;
-      border-radius: 999px;
-      padding: 11px 18px;
-      font-weight: 600;
-      font-size: 0.85rem;
-      cursor: pointer;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-      transition: transform 0.18s ease, filter 0.18s ease;
-      z-index: 50;
-    }
-
-    .suggestion-fab:hover {
-      transform: translateY(-2px);
-      filter: brightness(1.08);
-    }
-
-    .modal-backdrop {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(6, 9, 19, 0.82);
-      backdrop-filter: blur(5px);
-      place-items: center;
-      padding: 16px;
-      z-index: 100;
-    }
-
-    .modal-backdrop.open {
-      display: grid;
-    }
-
-    .modal-card {
-      background: #11172b;
-      border: 1px solid var(--accent-border);
-      border-radius: 14px;
-      padding: 24px;
-      width: 100%;
-      max-width: 440px;
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
-    }
-
-    .modal-card h3 {
-      margin: 0 0 8px;
-      font-size: 1.15rem;
-    }
-
-    .modal-prompt {
-      color: var(--text-muted);
-      font-size: 0.86rem;
-      line-height: 1.45;
-      margin: 0 0 14px;
-    }
-
-    .modal-input {
-      width: 100%;
-      padding: 10px 12px;
-      border-radius: 8px;
-      background: #080c17;
-      color: var(--text-main);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      font-family: inherit;
-      font-size: 0.88rem;
-      margin-bottom: 12px;
-    }
-
-    .modal-input:focus {
-      outline: none;
-      border-color: var(--accent);
-    }
-
-    .modal-actions {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .modal-actions-right {
-      display: flex;
-      gap: 8px;
-    }
-
-    .direct-form-link {
-      font-size: 0.8rem;
-      color: #a5b4fc;
-      text-decoration: none;
-    }
-
-    .direct-form-link:hover {
-      text-decoration: underline;
-    }
-
-    .status-msg {
-      display: none;
-      font-size: 0.85rem;
-      color: #6ee7b7;
-      margin-top: 10px;
-    }
-
-    @media (max-width: 640px) {
-      .corner-scene {
-        width: 105px;
-        height: 126px;
-        left: 8px;
-        bottom: 6px;
-      }
-      .heads-up-heading {
-        display: none;
-      }
-    }
-  </style>
-</head>
-<body>
-  <!-- Snow Layer -->
-  <div class="snow-layer" id="snow-layer" aria-hidden="true"></div>
-
-  <!-- Winter Tree & Presents in Bottom-Left Corner -->
-  <div class="corner-scene" aria-hidden="true">
-    <svg viewBox="0 0 160 190" width="100%" height="100%">
-      <!-- Soft Snow Mound -->
-      <ellipse cx="80" cy="176" rx="70" ry="11" fill="#e2e8f0" opacity="0.9" />
-
-      <!-- Tree Trunk -->
-      <rect x="72" y="132" width="16" height="22" rx="2" fill="#78350f" />
-
-      <!-- Tree Tiers -->
-      <polygon points="80,22 44,72 116,72" fill="#15803d" />
-      <polygon points="80,48 36,104 124,104" fill="#166534" />
-      <polygon points="80,78 28,136 132,136" fill="#14532d" />
-
-      <!-- Star Topper -->
-      <polygon points="80,10 83,18 92,18 85,23 88,31 80,26 72,31 75,23 68,18 77,18" fill="#fde047" />
-
-      <!-- Ornaments -->
-      <circle cx="66" cy="64" r="3.5" fill="#f43f5e" />
-      <circle cx="94" cy="60" r="3.5" fill="#38bdf8" />
-      <circle cx="56" cy="94" r="3.5" fill="#facc15" />
-      <circle cx="82" cy="88" r="3.5" fill="#fb7185" />
-      <circle cx="102" cy="96" r="3.5" fill="#c084fc" />
-      <circle cx="64" cy="124" r="3.5" fill="#38bdf8" />
-      <circle cx="96" cy="122" r="3.5" fill="#facc15" />
-
-      <!-- Present 1 (Left Red Box) -->
-      <rect x="34" y="148" width="28" height="24" rx="3" fill="#e11d48" />
-      <rect x="46" y="148" width="4" height="24" fill="#fde047" />
-      <rect x="34" y="158" width="28" height="4" fill="#fde047" />
-
-      <!-- Present 2 (Center-Right Blue Box) -->
-      <rect x="68" y="152" width="24" height="20" rx="3" fill="#2563eb" />
-      <rect x="78" y="152" width="4" height="20" fill="#f9a8d4" />
-      <rect x="68" y="160" width="24" height="4" fill="#f9a8d4" />
-
-      <!-- Present 3 (Right Gold/Amber Box) -->
-      <rect x="97" y="150" width="26" height="22" rx="3" fill="#d97706" />
-      <rect x="108" y="150" width="4" height="22" fill="#fef08a" />
-      <rect x="97" y="159" width="26" height="4" fill="#fef08a" />
-    </svg>
-  </div>
-
-  <div class="container">
-    <!-- Header with Theme Accent Toggle -->
-    <header>
-      <div>
-        <h1>Class of 2030 Hub</h1>
-        <p class="subtitle">Schedules, exam countdowns, and verified block resources</p>
-      </div>
-
-      <div class="theme-controls" title="Switch Accent Theme">
-        <span class="theme-label">Theme</span>
-        <button class="theme-dot active" data-set-theme="default" style="background:#6366f1;" aria-label="Indigo"></button>
-        <button class="theme-dot" data-set-theme="surgery" style="background:#10b981;" aria-label="Emerald"></button>
-        <button class="theme-dot" data-set-theme="cardio" style="background:#f43f5e;" aria-label="Crimson"></button>
-        <button class="theme-dot" data-set-theme="caffeine" style="background:#f59e0b;" aria-label="Amber"></button>
-      </div>
-    </header>
-
-    <!-- Main Welcome Banner -->
-    <div class="update-banner" id="main-banner">
-      Update: Welcome to the Class of 2030 Hub!
-    </div>
-
-    <!-- Single-Line Heads-Up Log Directly Below Welcome Banner -->
-    <div class="heads-up-single" id="heads-up-single">
-      <span class="heads-up-heading">Heads-Up Log:</span>
-      <span class="badge badge-errata" id="heads-up-badge">Slide Errata</span>
-      <div class="heads-up-line-text" id="heads-up-text">
-        <span class="heads-up-date">[Dec 16]</span>Carbohydrates Part 2: Slide 18 rate-limiting enzyme is phosphofructokinase-1 (PFK-1).
-      </div>
-    </div>
-
-    <!-- Exams & Due Dates -->
-    <div class="section-header">
-      <h2 class="section-title">Exams &amp; Due Dates</h2>
-      <span class="scroll-hint" id="countdown-count">Scroll right &rarr;</span>
-    </div>
-
-    <!-- Due Date Filters -->
-    <div class="filter-bar" id="filter-bar">
-      <button class="filter-pill active" data-filter="all">All</button>
-      <button class="filter-pill" data-filter="prep">Flipped / Prep</button>
-      <button class="filter-pill" data-filter="quiz">Quizzes</button>
-      <button class="filter-pill" data-filter="exam">Block Exams</button>
-    </div>
-
-    <div class="cards-row" id="due-dates-container"></div>
-
-    <!-- Quick Links -->
-    <div class="section-header">
-      <h2 class="section-title">Quick Links</h2>
-    </div>
-    <div class="links-grid" id="quick-links-container"></div>
-  </div>
-
-  <!-- Fun Floating Suggestion Box -->
-  <button class="suggestion-fab" id="open-suggestion">💡 Page the Webmaster</button>
-
-  <div class="modal-backdrop" id="suggestion-modal">
-    <div class="modal-card">
-      <h3>Pager to the Webmaster 📟</h3>
-      <p class="modal-prompt" id="suggestion-prompt"></p>
-      <form id="suggestion-form">
-        <select class="modal-input" id="suggestion-type" name="category">
-          <option value="Broken Link / Wrong Date">🐛 Broken Link / Wrong Date</option>
-          <option value="Resource / Anki Request">📚 Resource / Anki Request</option>
-          <option value="Fun / QoL Feature Idea">✨ Fun / QoL Feature Idea</option>
-          <option value="Pure Encouragement">☕ Pure Encouragement</option>
-        </select>
-        <textarea class="modal-input" id="suggestion-text" name="message" rows="3" required
-          placeholder="Drop your tip, bug report, or unhinged feature idea here..."></textarea>
-        <div class="modal-actions">
-          <a class="direct-form-link" id="direct-form-link" href="#" target="_blank" rel="noopener noreferrer">
-            Open Google Form &nearr;
-          </a>
-          <div class="modal-actions-right">
-            <button type="button" class="filter-pill" id="close-suggestion">Cancel</button>
-            <button type="submit" class="filter-pill active">Open Form &amp; Send 🚀</button>
-          </div>
-        </div>
-        <div class="status-msg" id="suggestion-status">
-          ✅ Copied your note &amp; opened the Google Form in a new tab!
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <script>
-    window.addEventListener("error", (e) => {
-      console.error("Class Hub runtime error:", e.message || e);
-    });
-
-    // =========================================================================
-    // 1. GOOGLE SHEETS CSV FEEDS & FORM LINKS
-    // =========================================================================
-
-    const SHEETS = {
-      banner:
-        "https://docs.google.com/spreadsheets/d/e/2PACX-1vS2bRT4RVNbz1wKT8a-cIaUlFMSnuT1a75QKyMnSCmIxJXl-Al9Ly5yJSLm_TZM07KiWL_xeLdozuGe/pub?gid=0&single=true&output=csv",
-      headsUp:
-        "https://docs.google.com/spreadsheets/d/e/2PACX-1vS2bRT4RVNbz1wKT8a-cIaUlFMSnuT1a75QKyMnSCmIxJXl-Al9Ly5yJSLm_TZM07KiWL_xeLdozuGe/pub?gid=307119834&single=true&output=csv",
-      countdowns:
-        "https://docs.google.com/spreadsheets/d/e/2PACX-1vS2bRT4RVNbz1wKT8a-cIaUlFMSnuT1a75QKyMnSCmIxJXl-Al9Ly5yJSLm_TZM07KiWL_xeLdozuGe/pub?gid=1427896368&single=true&output=csv",
-      links:
-        "https://docs.google.com/spreadsheets/d/e/2PACX-1vS2bRT4RVNbz1wKT8a-cIaUlFMSnuT1a75QKyMnSCmIxJXl-Al9Ly5yJSLm_TZM07KiWL_xeLdozuGe/pub?gid=372714623&single=true&output=csv"
-    };
-
-    const GOOGLE_FORM_URL =
-      "https://docs.google.com/forms/d/e/1FAIpQLSfEreyaR3Y9FLLNWXQpX9zJIvr_ZF4D9UHJiUTemOoA5UqqkA/viewform?usp=publish-editor";
-
-    const FALLBACK_BANNER = "Update: Welcome to the Class of 2030 Hub!";
-
-    const FALLBACK_HEADS_UP = {
-      type: "errata",
-      label: "Slide Errata",
-      date: "Dec 16",
-      text: "Carbohydrates Part 2: Slide 18 rate-limiting enzyme is phosphofructokinase-1 (PFK-1)."
-    };
-
-    const FALLBACK_DUE_DATES = [
-      { title: "Flipped Classroom", subtitle: "TopHat", date: "2027-01-08 9:00:00", category: "prep" },
-      { title: "B3: W2 Q1", subtitle: "PHS-103", date: "2027-01-11 8:00:00", category: "quiz" },
-      { title: "B3: W3 Q2", subtitle: "PHS-103", date: "2027-01-19 8:00:00", category: "quiz" },
-      { title: "Flipped Classroom", subtitle: "TopHat", date: "2027-01-19 9:00:00", category: "prep" }
-    ];
-
-    const FALLBACK_LINKS = [
-      {
-        tag: "Daily",
-        title: "Elentra Portal",
-        desc: "Schedules, lecture slides, and session materials",
-        url: "https://elentra.med.unr.edu/"
-      },
-      {
-        tag: "Assessment",
-        title: "TopHat",
-        desc: "Flipped classroom prep and in-class questions",
-        url: "https://app.tophat.com/"
-      }
-    ];
-
-    // =========================================================================
-    // 2. CSV PARSING & FETCH HELPERS
-    // =========================================================================
-
-    document.getElementById("direct-form-link").href = GOOGLE_FORM_URL;
-    let activeDueDates = [...FALLBACK_DUE_DATES];
-    let currentFilter = "all";
-
-    function parseCSV(text) {
-      const rows = [];
-      let row = [];
-      let current = "";
-      let inQuotes = false;
-
-      for (let i = 0; i < text.length; i++) {
-        const ch = text[i];
-        const next = text[i + 1];
-
-        if (ch === '"') {
-          if (inQuotes && next === '"') {
-            current += '"';
-            i++;
-          } else {
-            inQuotes = !inQuotes;
-          }
-        } else if (ch === "," && !inQuotes) {
-          row.push(current.trim());
-          current = "";
-        } else if ((ch === "\r" || ch === "\n") && !inQuotes) {
-          if (ch === "\r" && next === "\n") i++;
-          row.push(current.trim());
-          if (row.some(cell => cell !== "")) rows.push(row);
-          row = [];
-          current = "";
+<script>
+  const SPREADSHEET_ID = "1ec2anOrG8niRS4IMXiYIF7E39JDP9torrEuur3i8e9o";
+
+  // Uses gviz/tq CSV endpoint (works cleanly on GitHub Pages without blank-tab /pub caching issues,
+  // provided the sheet is shared as "Anyone with the link can view").
+  const SHEETS = {
+    banner: `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv&sheet=Banner`,
+    countdowns: `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv&sheet=Countdown`,
+    links: `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv&sheet=Links`,
+    announcements: `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv&sheet=Announcements`
+  };
+
+  // --- CSV Parser (handles quoted values, commas inside descriptions, and CRLF/LF) ---
+  function parseCSV(text) {
+    const rows = [];
+    let row = [];
+    let cell = "";
+    let inQuotes = false;
+
+    for (let i = 0; i < text.length; i++) {
+      const char = text[i];
+      const next = text[i + 1];
+
+      if (inQuotes) {
+        if (char === '"' && next === '"') {
+          cell += '"';
+          i++;
+        } else if (char === '"') {
+          inQuotes = false;
         } else {
-          current += ch;
+          cell += char;
+        }
+      } else {
+        if (char === '"') {
+          inQuotes = true;
+        } else if (char === ",") {
+          row.push(cell.trim());
+          cell = "";
+        } else if (char === "\r" && next === "\n") {
+          row.push(cell.trim());
+          rows.push(row);
+          row = [];
+          cell = "";
+          i++;
+        } else if (char === "\n" || char === "\r") {
+          row.push(cell.trim());
+          rows.push(row);
+          row = [];
+          cell = "";
+        } else {
+          cell += char;
         }
       }
-      row.push(current.trim());
-      if (row.some(cell => cell !== "")) rows.push(row);
-      return rows;
     }
 
-    async function fetchSheetRows(url) {
-      if (!url || !url.startsWith("http")) throw new Error("Invalid sheet URL");
-      const sep = url.includes("?") ? "&" : "?";
-      const res = await fetch(`${url}${sep}_t=${Date.now()}`, { cache: "no-store" });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const csv = await res.text();
-      if (/^\s*<!doctype html|<html/i.test(csv)) {
-        throw new Error("Received HTML instead of CSV");
-      }
-      return parseCSV(csv);
+    if (cell.length > 0 || row.length > 0) {
+      row.push(cell.trim());
+      rows.push(row);
     }
 
-    function findColIndex(headers, candidates) {
-      const normalized = headers.map(h => h.toLowerCase().replace(/[^a-z0-9]/g, ""));
-      for (const cand of candidates) {
-        const idx = normalized.indexOf(cand);
-        if (idx !== -1) return idx;
-      }
-      return -1;
+    return rows.filter(r => r.some(val => val !== ""));
+  }
+
+  async function fetchSheetRows(url) {
+    const cacheBustUrl = `${url}&_=${Date.now()}`;
+    const res = await fetch(cacheBustUrl, { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${url}`);
+    const csvText = await res.text();
+    if (csvText.trim().startsWith("<!DOCTYPE") || csvText.trim().startsWith("<html")) {
+      throw new Error("Received HTML instead of CSV. Check sheet sharing permissions.");
     }
+    return parseCSV(csvText);
+  }
 
-    // Parses "2027-01-08 9:00:00", "2027-01-08T09:00:00", "2027-01-08", or "MM/DD/YYYY HH:mm:ss"
-    function parseDateISOEntry(raw) {
-      if (!raw) return null;
-      const s = String(raw).trim();
-      if (!s) return null;
+  // --- 1. Banner (Columns: Active, Message, Link_Text, Link_URL) ---
+  async function loadBanner() {
+    try {
+      const rows = await fetchSheetRows(SHEETS.banner);
+      if (rows.length < 2) return;
+      const [active, message, linkText, linkUrl] = rows[1];
+      const bannerEl = document.getElementById("hub-banner");
+      if (!bannerEl) return;
 
-      // Match YYYY-MM-DD optionally followed by space/T and HH:MM(:SS)
-      const isoMatch = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
-      if (isoMatch) {
-        const year = Number(isoMatch[1]);
-        const month = Number(isoMatch[2]) - 1;
-        const day = Number(isoMatch[3]);
-        const hour = isoMatch[4] !== undefined ? Number(isoMatch[4]) : 0;
-        const minute = isoMatch[5] !== undefined ? Number(isoMatch[5]) : 0;
-        const second = isoMatch[6] !== undefined ? Number(isoMatch[6]) : 0;
-
-        const dateMidnight = new Date(year, month, day);
-        const hasTime = isoMatch[4] !== undefined && !(hour === 0 && minute === 0 && second === 0);
-        let timeLabel = "";
-
-        if (hasTime) {
-          const dt = new Date(year, month, day, hour, minute, second);
-          timeLabel = dt.toLocaleTimeString("en-US", {
-            hour: "numeric",
-            minute: minute === 0 ? undefined : "2-digit"
-          });
-        }
-
-        return { dateMidnight, timeLabel };
+      if (String(active).toUpperCase() === "TRUE" && message) {
+        bannerEl.style.display = "block";
+        bannerEl.innerHTML = linkUrl
+          ? `<strong>Update:</strong> ${message} <a href="${linkUrl}" target="_blank" rel="noopener">${linkText || "Open"} &rarr;</a>`
+          : `<strong>Update:</strong> ${message}`;
+      } else {
+        bannerEl.style.display = "none";
       }
-
-      // Match MM/DD/YYYY or M/D/YY optionally with time
-      const usMatch = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
-      if (usMatch) {
-        let year = Number(usMatch[3]);
-        if (year < 100) year += 2000;
-        const month = Number(usMatch[1]) - 1;
-        const day = Number(usMatch[2]);
-        const hour = usMatch[4] !== undefined ? Number(usMatch[4]) : 0;
-        const minute = usMatch[5] !== undefined ? Number(usMatch[5]) : 0;
-        const second = usMatch[6] !== undefined ? Number(usMatch[6]) : 0;
-
-        const dateMidnight = new Date(year, month, day);
-        const hasTime = usMatch[4] !== undefined && !(hour === 0 && minute === 0 && second === 0);
-        let timeLabel = "";
-
-        if (hasTime) {
-          const dt = new Date(year, month, day, hour, minute, second);
-          timeLabel = dt.toLocaleTimeString("en-US", {
-            hour: "numeric",
-            minute: minute === 0 ? undefined : "2-digit"
-          });
-        }
-
-        return { dateMidnight, timeLabel };
-      }
-
-      return null;
+    } catch (err) {
+      console.error("Banner load error:", err);
     }
+  }
 
-    function normalizeCategory(rawCat, title = "", subtitle = "") {
-      const combined = `${rawCat} ${title} ${subtitle}`.toLowerCase();
-      if (
-        combined.includes("exam") ||
-        combined.includes("practical") ||
-        combined.includes("midterm") ||
-        combined.includes("nbme") ||
-        combined.includes("final")
-      ) {
-        return "exam";
-      }
-      if (combined.includes("quiz") || /\bq\d+\b/.test(combined)) {
-        return "quiz";
-      }
-      if (
-        combined.includes("prep") ||
-        combined.includes("flipped") ||
-        combined.includes("tophat") ||
-        combined.includes("tbl")
-      ) {
-        return "prep";
-      }
-      return "prep";
+  // --- 2. Heads-Up Log / Announcements (Columns: type, label, date, text) ---
+  async function loadAnnouncements() {
+    try {
+      const rows = await fetchSheetRows(SHEETS.announcements);
+      const container = document.getElementById("announcements-container");
+      if (!container || rows.length < 2) return;
+
+      const items = rows.slice(1).map(([type, label, date, text]) => {
+        const badge = (label || type || "INFO").toUpperCase();
+        const dateTag = date ? `[${date.split(" ")[0]}] ` : "";
+        return `<div class="headsup-item"><span class="headsup-badge">${badge}</span> <span>${dateTag}${text || ""}</span></div>`;
+      });
+
+      container.innerHTML = items.join("");
+    } catch (err) {
+      console.error("Announcements load error:", err);
     }
+  }
 
-    // =========================================================================
-    // 3. LOAD EACH SECTION FROM GOOGLE SHEETS
-    // =========================================================================
+  // --- 3. Exams & Due Dates (Columns: Title, Date_ISO, Location) ---
+  function parseDateISOEntry(dateStr) {
+    if (!dateStr) return null;
+    const clean = dateStr.trim().replace(" ", "T");
+    const parsed = new Date(clean);
+    return isNaN(parsed.getTime()) ? null : parsed;
+  }
 
-    function applyBanner(text) {
-      const bannerEl = document.getElementById("main-banner");
-      if (bannerEl && text) bannerEl.textContent = text;
-    }
+  function inferCategory(title) {
+    const t = title.toLowerCase();
+    if (t.includes("flipped") || t.includes("prep")) return "flipped";
+    if (t.includes("quiz") || /\bq\d+\b/.test(t)) return "quizzes";
+    return "exams";
+  }
 
-    async function loadBanner() {
-      try {
-        const rows = await fetchSheetRows(SHEETS.banner);
-        if (!rows || rows.length === 0) return;
+  let allEvents = [];
 
-        if (rows.length >= 2) {
-          const headers = rows[0];
-          const textIdx = findColIndex(headers, ["banner", "text", "message", "update", "announcement"]);
-          const val = textIdx !== -1 ? rows[1][textIdx] : rows[1].find(c => c !== "");
-          if (val) applyBanner(val);
-        } else if (rows[0][0]) {
-          applyBanner(rows[0][0]);
-        }
-      } catch (err) {
-        console.warn("Banner sheet fallback:", err);
-      }
-    }
+  async function loadCountdowns() {
+    try {
+      const rows = await fetchSheetRows(SHEETS.countdowns);
+      const now = new Date();
 
-    function applyHeadsUp(item) {
-      const rawType = (item.type || "").toLowerCase().trim();
-      let badgeClass = "badge-resource";
-      if (rawType.includes("errata") || rawType.includes("important") || rawType.includes("urgent")) {
-        badgeClass = "badge-errata";
-      } else if (rawType.includes("sched") || rawType.includes("time") || rawType.includes("warn")) {
-        badgeClass = "badge-schedule";
-      }
-
-      const badgeEl = document.getElementById("heads-up-badge");
-      const textEl = document.getElementById("heads-up-text");
-      if (!badgeEl || !textEl) return;
-
-      badgeEl.className = `badge ${badgeClass}`;
-      badgeEl.textContent = item.label || item.type || "Heads-Up";
-
-      const datePrefix = item.date ? `<span class="heads-up-date">[${item.date}]</span>` : "";
-      textEl.innerHTML = `${datePrefix}${item.text || ""}`;
-    }
-
-    async function loadHeadsUp() {
-      try {
-        const rows = await fetchSheetRows(SHEETS.headsUp);
-        if (!rows || rows.length < 2) return;
-
-        const headers = rows[0];
-        const row = rows[1];
-
-        const typeIdx = findColIndex(headers, ["type", "severity", "status"]);
-        const labelIdx = findColIndex(headers, ["label", "tag", "badge", "category"]);
-        const dateIdx = findColIndex(headers, ["date", "timestamp", "time", "posted"]);
-        const textIdx = findColIndex(headers, ["text", "message", "announcement", "note", "details"]);
-
-        const parsed = {
-          type: typeIdx !== -1 ? row[typeIdx] : (row[0] || ""),
-          label: labelIdx !== -1 ? row[labelIdx] : (row[1] || ""),
-          date: dateIdx !== -1 ? row[dateIdx] : (row[2] || ""),
-          text: textIdx !== -1 ? row[textIdx] : (row[3] || "")
-        };
-
-        if (parsed.text || parsed.label) {
-          applyHeadsUp(parsed);
-        }
-      } catch (err) {
-        console.warn("Heads-Up sheet fallback:", err);
-      }
-    }
-
-    function renderDueDates(filter = currentFilter) {
-      currentFilter = filter;
-      const container = document.getElementById("due-dates-container");
-      const countEl = document.getElementById("countdown-count");
-      if (!container) return;
-
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-
-      const items = activeDueDates
-        .map(item => {
-          const parsedDate = parseDateISOEntry(item.date);
-          if (!parsedDate) {
-            console.warn("Could not parse date for countdown row:", item);
-            return null;
-          }
-          const diffDays = Math.round((parsedDate.dateMidnight - today) / (1000 * 60 * 60 * 24));
+      allEvents = rows
+        .slice(1)
+        .map(([title, dateISO, location]) => {
+          const dateObj = parseDateISOEntry(dateISO);
+          if (!title || !dateObj || dateObj < now) return null;
           return {
-            ...item,
-            target: parsedDate.dateMidnight,
-            timeLabel: parsedDate.timeLabel,
-            diffDays
+            title,
+            dateObj,
+            location: location || "",
+            category: inferCategory(title)
           };
         })
-        .filter(item => item !== null)
-        .filter(item => item.diffDays >= 0)
-        .filter(item => filter === "all" || item.category === filter)
-        .sort((a, b) => a.diffDays - b.diffDays);
+        .filter(Boolean)
+        .sort((a, b) => a.dateObj - b.dateObj);
 
-      if (countEl) {
-        countEl.textContent = items.length > 4
-          ? `${items.length} upcoming • Scroll right →`
-          : "Scroll right →";
-      }
+      renderCountdowns("all");
+    } catch (err) {
+      console.error("Countdowns load error:", err);
+    }
+  }
 
-      if (items.length === 0) {
-        container.innerHTML = `<div class="due-card"><p class="card-sub">Nothing upcoming in this category 🎉</p></div>`;
-        return;
-      }
+  function renderCountdowns(filter = "all") {
+    const grid = document.getElementById("countdown-grid");
+    const countLabel = document.getElementById("upcoming-count");
+    if (!grid) return;
 
-      container.innerHTML = items.map(item => {
-        const dayText = item.diffDays === 0 ? "Due Today!" :
-                        item.diffDays === 1 ? "1 day left" :
-                        `${item.diffDays} days left`;
-        const urgentClass = item.diffDays <= 3 ? "urgent" : "";
-        const formattedDate = item.target.toLocaleDateString("en-US", {
+    const filtered = filter === "all"
+      ? allEvents
+      : allEvents.filter(ev => ev.category === filter);
+
+    if (countLabel) {
+      countLabel.textContent = `${filtered.length} upcoming`;
+    }
+
+    if (filtered.length === 0) {
+      grid.innerHTML = `<div class="empty-state">No upcoming events in this category.</div>`;
+      return;
+    }
+
+    const now = new Date();
+    grid.innerHTML = filtered
+      .map(ev => {
+        const diffDays = Math.max(0, Math.ceil((ev.dateObj - now) / (1000 * 60 * 60 * 24)));
+        const dateFormatted = ev.dateObj.toLocaleDateString("en-US", {
           month: "short",
           day: "numeric"
         });
-        const dateAndTime = item.timeLabel ? `${formattedDate} • ${item.timeLabel}` : formattedDate;
+        const timeFormatted = ev.dateObj.toLocaleTimeString("en-US", {
+          hour: "numeric",
+          minute: "2-digit"
+        });
 
         return `
-          <div class="due-card ${urgentClass}" data-category="${item.category}">
-            <div class="days-left">${dayText}</div>
-            <h3 class="card-title">${item.title}</h3>
-            <p class="card-sub">${item.subtitle}</p>
-            <p class="card-date-label">${dateAndTime}</p>
+          <div class="countdown-card">
+            <div class="days-badge">${diffDays} ${diffDays === 1 ? "day" : "days"} left</div>
+            <div class="event-title">${ev.title}</div>
+            ${ev.location ? `<div class="event-location">${ev.location}</div>` : ""}
+            <div class="event-time">${dateFormatted} &bull; ${timeFormatted}</div>
           </div>
         `;
-      }).join("");
-    }
+      })
+      .join("");
+  }
 
-    async function loadCountdowns() {
-      try {
-        const rows = await fetchSheetRows(SHEETS.countdowns);
-        if (!rows || rows.length < 2) return;
+  // --- 4. Quick Links (Columns: Category, Title, URL, Description) — 100% Sheet-Driven ---
+  async function loadLinks() {
+    const grid = document.getElementById("quick-links-grid");
+    if (!grid) return;
 
-        const headers = rows[0];
-        const titleIdx = findColIndex(headers, ["title", "event", "name", "assignment", "exam", "item"]);
-        const dateIdx = findColIndex(headers, ["dateiso", "date", "duedate", "due", "deadline", "when"]);
-        const subIdx = findColIndex(headers, ["location", "subtitle", "course", "platform", "details", "sub", "class"]);
-        const catIdx = findColIndex(headers, ["category", "type", "filter", "tag"]);
+    try {
+      const rows = await fetchSheetRows(SHEETS.links);
+      const links = rows
+        .slice(1)
+        .map(([category, title, url, description]) => ({
+          tag: category || "Resource",
+          title: title || "",
+          url: url || "",
+          desc: description || ""
+        }))
+        .filter(item => item.title && item.url);
 
-        const parsedList = rows.slice(1).map((row, idx) => {
-          const title = titleIdx !== -1 ? row[titleIdx] : (row[0] || "");
-          const date = dateIdx !== -1 ? row[dateIdx] : (row[1] || "");
-          const subtitle = subIdx !== -1 ? row[subIdx] : (row[2] || "");
-          const rawCat = catIdx !== -1 ? row[catIdx] : (row[3] || "");
-
-          if (!title && !date) return null;
-          if (!title || !date) {
-            console.warn(`Countdown row ${idx + 2} missing title or date:`, row);
-            return null;
-          }
-
-          return {
-            title,
-            subtitle,
-            date,
-            category: normalizeCategory(rawCat, title, subtitle)
-          };
-        }).filter(Boolean);
-
-        if (parsedList.length > 0) {
-          activeDueDates = parsedList;
-          renderDueDates(currentFilter);
-        }
-      } catch (err) {
-        console.warn("Countdowns sheet fallback:", err);
+      if (links.length === 0) {
+        grid.innerHTML = `<div class="empty-state">No quick links found in the Links tab.</div>`;
+        return;
       }
+
+      grid.innerHTML = links
+        .map(
+          link => `
+          <a class="quick-link-card" href="${link.url}" target="_blank" rel="noopener noreferrer">
+            <div class="link-tag">${link.tag}</div>
+            <div class="link-title">${link.title}</div>
+            <div class="link-desc">${link.desc}</div>
+          </a>
+        `
+        )
+        .join("");
+    } catch (err) {
+      console.error("Links load error:", err);
+      grid.innerHTML = `<div class="empty-state">Unable to load links from Google Sheets.</div>`;
     }
+  }
 
-    function renderQuickLinks(linksList) {
-      const container = document.getElementById("quick-links-container");
-      if (!container) return;
-      container.innerHTML = linksList.map(link => `
-        <a class="link-card" href="${link.url}" target="_blank" rel="noopener noreferrer">
-          <div class="link-tag">${link.tag}</div>
-          <h3 class="link-title">${link.title}</h3>
-          <p class="link-desc">${link.desc}</p>
-        </a>
-      `).join("");
-    }
-
-    async function loadLinks() {
-      try {
-        const rows = await fetchSheetRows(SHEETS.links);
-        if (!rows || rows.length < 2) return;
-
-        const headers = rows[0];
-        const tagIdx = findColIndex(headers, ["tag", "category", "label", "group"]);
-        const titleIdx = findColIndex(headers, ["title", "name", "linkname", "site"]);
-        const descIdx = findColIndex(headers, ["desc", "description", "subtitle", "details", "notes"]);
-        const urlIdx = findColIndex(headers, ["url", "link", "href", "website"]);
-
-        const parsedLinks = rows.slice(1).map(row => {
-          const tag = tagIdx !== -1 ? row[tagIdx] : (row[0] || "Resource");
-          const title = titleIdx !== -1 ? row[titleIdx] : (row[1] || "");
-          const desc = descIdx !== -1 ? row[descIdx] : (row[2] || "");
-          let url = urlIdx !== -1 ? row[urlIdx] : (row[3] || "");
-
-          if (!url || !url.startsWith("http")) {
-            const httpCell = row.find(c => /^https?:\/\//i.test(c));
-            if (httpCell) url = httpCell;
-          }
-
-          if (!title || !url) return null;
-          return { tag: tag || "Resource", title, desc, url };
-        }).filter(Boolean);
-
-        if (parsedLinks.length > 0) {
-          renderQuickLinks(parsedLinks);
-        }
-      } catch (err) {
-        console.warn("Links sheet fallback:", err);
-      }
-    }
-
-    // =========================================================================
-    // 4. UI INTERACTIVITY (SNOW, FILTERS, THEME, SUGGESTION MODAL)
-    // =========================================================================
-
-    function createSnow() {
-      const snowLayer = document.getElementById("snow-layer");
-      if (!snowLayer) return;
-      const count = 28;
-      for (let i = 0; i < count; i++) {
-        const flake = document.createElement("div");
-        flake.className = "snowflake";
-        flake.textContent = "•";
-        flake.style.left = `${Math.random() * 100}%`;
-        flake.style.fontSize = `${10 + Math.random() * 10}px`;
-        flake.style.opacity = `${0.35 + Math.random() * 0.55}`;
-        flake.style.animationDuration = `${8 + Math.random() * 10}s`;
-        flake.style.animationDelay = `${-Math.random() * 10}s`;
-        snowLayer.appendChild(flake);
-      }
-    }
-
-    document.querySelectorAll("#filter-bar .filter-pill").forEach(pill => {
-      pill.addEventListener("click", () => {
-        document.querySelectorAll("#filter-bar .filter-pill").forEach(p => p.classList.remove("active"));
-        pill.classList.add("active");
-        renderDueDates(pill.dataset.filter);
+  // --- Filter Buttons & Initialization ---
+  document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll("[data-filter]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-filter]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderCountdowns(btn.dataset.filter);
       });
     });
-
-    const savedTheme = localStorage.getItem("hub-accent-theme") || "default";
-    if (savedTheme !== "default") {
-      document.documentElement.setAttribute("data-theme", savedTheme);
-    }
-
-    document.querySelectorAll(".theme-dot").forEach(dot => {
-      dot.classList.toggle("active", dot.dataset.setTheme === savedTheme);
-      dot.addEventListener("click", () => {
-        const theme = dot.dataset.setTheme;
-        if (theme === "default") {
-          document.documentElement.removeAttribute("data-theme");
-        } else {
-          document.documentElement.setAttribute("data-theme", theme);
-        }
-        localStorage.setItem("hub-accent-theme", theme);
-        document.querySelectorAll(".theme-dot").forEach(d => d.classList.remove("active"));
-        dot.classList.add("active");
-      });
-    });
-
-    const funPrompts = [
-      "Spot a broken link or wrong quiz date? Page the webmaster before everyone shows up to the wrong room.",
-      "Have a high-yield mnemonic, shared Anki deck, or resource the whole class needs? Drop it here.",
-      "Got an idea to make this hub 10% cooler or save 10 minutes of studying? No idea is too unhinged."
-    ];
-
-    const modal = document.getElementById("suggestion-modal");
-    const statusMsg = document.getElementById("suggestion-status");
-
-    document.getElementById("open-suggestion").addEventListener("click", () => {
-      document.getElementById("suggestion-prompt").textContent =
-        funPrompts[Math.floor(Math.random() * funPrompts.length)];
-      statusMsg.style.display = "none";
-      modal.classList.add("open");
-    });
-
-    document.getElementById("close-suggestion").addEventListener("click", () => {
-      modal.classList.remove("open");
-    });
-
-    modal.addEventListener("click", (e) => {
-      if (e.target === modal) modal.classList.remove("open");
-    });
-
-    document.getElementById("suggestion-form").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const category = document.getElementById("suggestion-type").value;
-      const message = document.getElementById("suggestion-text").value.trim();
-      if (!message) return;
-
-      const summary = `[${category}] ${message}`;
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(summary).catch(() => {});
-      }
-
-      window.open(GOOGLE_FORM_URL, "_blank", "noopener,noreferrer");
-      statusMsg.textContent = "✅ Copied your note & opened the Google Form in a new tab!";
-      statusMsg.style.display = "block";
-      document.getElementById("suggestion-text").value = "";
-      setTimeout(() => modal.classList.remove("open"), 1800);
-    });
-
-    createSnow();
-    applyBanner(FALLBACK_BANNER);
-    applyHeadsUp(FALLBACK_HEADS_UP);
-    renderDueDates("all");
-    renderQuickLinks(FALLBACK_LINKS);
 
     loadBanner();
-    loadHeadsUp();
+    loadAnnouncements();
     loadCountdowns();
     loadLinks();
-  </script>
-</body>
-</html>
+  });
+</script>
