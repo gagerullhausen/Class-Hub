@@ -105,10 +105,18 @@
     <!-- Dynamic Alert Banner -->
     <div id="alert-banner" class="hidden rounded-xl bg-amber-500/15 backdrop-blur-md border border-amber-500/30 p-4 text-amber-200 text-sm"></div>
 
-    <!-- Exam Countdowns (Single Horizontal Scrolling Row) -->
+    <!-- Exam Countdowns (Single Horizontal Scrolling Row + Completed Toggle) -->
     <section>
-      <div class="flex items-center justify-between mb-3">
-        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Exams &amp; Due Dates</h2>
+      <div class="flex items-center justify-between gap-3 mb-3">
+        <div class="flex items-center gap-3">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Exams &amp; Due Dates</h2>
+          <button
+            id="toggle-completed-btn"
+            type="button"
+            class="hidden text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-900/80 hover:bg-slate-800 text-slate-300 border border-slate-700/80 transition">
+            Show completed
+          </button>
+        </div>
         <span class="text-[11px] text-slate-500">Scroll right →</span>
       </div>
       <div id="countdown-grid" class="flex overflow-x-auto gap-4 pb-2.5 snap-x no-scrollbar"></div>
@@ -184,22 +192,64 @@
         el.classList.remove('hidden');
       }
 
-      // 2. Load Countdowns (Sorted chronologically in a single horizontal row)
+      // 2. Load Countdowns (Sorted chronologically, completed toggleable)
       const countdowns = await fetchCSV(SHEET_URLS.countdowns);
       const cdGrid = document.getElementById('countdown-grid');
-      countdowns
+      const toggleBtn = document.getElementById('toggle-completed-btn');
+      let showCompleted = false;
+
+      const now = new Date();
+      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+      const processedCountdowns = countdowns
         .filter(c => c.Title && c.Date_ISO)
-        .sort((a, b) => new Date(a.Date_ISO) - new Date(b.Date_ISO))
-        .forEach(item => {
-          const diffDays = Math.ceil((new Date(item.Date_ISO) - new Date()) / (1000 * 60 * 60 * 24));
+        .map(item => {
+          const cleanDate = String(item.Date_ISO).trim();
+          const parsed = new Date(cleanDate.includes('T') ? cleanDate : `${cleanDate}T00:00:00`);
+          const targetDay = new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+          const diffDays = Math.round((targetDay - startOfToday) / (1000 * 60 * 60 * 24));
+          const isCompleted = diffDays < 0;
           const badge = diffDays > 0 ? `${diffDays} days left` : diffDays === 0 ? 'Today' : 'Completed';
-          cdGrid.innerHTML += `
-            <div class="w-60 sm:w-64 shrink-0 snap-start rounded-xl bg-slate-900/75 backdrop-blur-md border border-slate-800/90 p-4">
-              <div class="text-xs text-emerald-400 font-medium">${badge}</div>
-              <div class="text-lg font-semibold text-white mt-1">${item.Title}</div>
-              <div class="text-xs text-slate-400 mt-1">${item.Location || ''}</div>
+          return { ...item, targetDay, diffDays, isCompleted, badge };
+        })
+        .filter(item => !Number.isNaN(item.targetDay.getTime()))
+        .sort((a, b) => a.targetDay - b.targetDay);
+
+      const completedCount = processedCountdowns.filter(i => i.isCompleted).length;
+
+      function renderCountdowns() {
+        const visibleItems = showCompleted
+          ? processedCountdowns
+          : processedCountdowns.filter(i => !i.isCompleted);
+
+        toggleBtn.textContent = showCompleted
+          ? `Hide completed (${completedCount})`
+          : `Show completed (${completedCount})`;
+
+        toggleBtn.classList.toggle('hidden', completedCount === 0);
+
+        if (visibleItems.length === 0) {
+          cdGrid.innerHTML = `
+            <div class="w-full rounded-xl bg-slate-900/60 border border-slate-800/80 p-4 text-xs text-slate-400">
+              No upcoming exams or due dates right now.
             </div>`;
-        });
+          return;
+        }
+
+        cdGrid.innerHTML = visibleItems.map(item => `
+          <div class="w-60 sm:w-64 shrink-0 snap-start rounded-xl bg-slate-900/75 backdrop-blur-md border border-slate-800/90 p-4 ${item.isCompleted ? 'opacity-60' : ''}">
+            <div class="text-xs ${item.isCompleted ? 'text-slate-400' : 'text-emerald-400'} font-medium">${item.badge}</div>
+            <div class="text-lg font-semibold text-white mt-1">${item.Title}</div>
+            <div class="text-xs text-slate-400 mt-1">${item.Location || ''}</div>
+          </div>`).join('');
+      }
+
+      toggleBtn.onclick = () => {
+        showCompleted = !showCompleted;
+        renderCountdowns();
+      };
+
+      renderCountdowns();
 
       // 3. Load Quick Links
       const links = await fetchCSV(SHEET_URLS.links);
