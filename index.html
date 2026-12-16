@@ -11,8 +11,8 @@
       --accent-soft: rgba(99, 102, 241, 0.16);
       --accent-border: rgba(99, 102, 241, 0.45);
       --bg-base: #090d1a;
-      --bg-card: rgba(20, 27, 48, 0.72);
-      --bg-card-hover: rgba(28, 37, 64, 0.85);
+      --bg-card: rgba(20, 27, 48, 0.76);
+      --bg-card-hover: rgba(28, 37, 64, 0.88);
       --text-main: #f8fafc;
       --text-muted: #94a3b8;
       --banner-bg: rgba(161, 138, 66, 0.18);
@@ -56,10 +56,55 @@
         radial-gradient(1.5px 1.5px at 72% 18%, rgba(255,255,255,0.35) 50%, transparent 100%),
         radial-gradient(1px 1px at 45% 65%, rgba(255,255,255,0.4) 50%, transparent 100%),
         radial-gradient(1.5px 1.5px at 88% 52%, rgba(255,255,255,0.3) 50%, transparent 100%);
-      padding: 36px 24px 90px;
+      padding: 36px 24px 110px;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* Snowflakes Layer */
+    .snow-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      overflow: hidden;
+    }
+
+    .snowflake {
+      position: absolute;
+      top: -12px;
+      color: rgba(255, 255, 255, 0.75);
+      user-select: none;
+      animation: fall linear infinite;
+    }
+
+    @keyframes fall {
+      0% {
+        transform: translateY(-12px) translateX(0);
+      }
+      50% {
+        transform: translateY(50vh) translateX(14px);
+      }
+      100% {
+        transform: translateY(105vh) translateX(-10px);
+      }
+    }
+
+    /* Corner Tree & Presents */
+    .corner-scene {
+      position: fixed;
+      left: 14px;
+      bottom: 10px;
+      width: 148px;
+      height: 176px;
+      pointer-events: none;
+      z-index: 2;
+      filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.55));
     }
 
     .container {
+      position: relative;
+      z-index: 5;
       max-width: 1060px;
       margin: 0 auto;
     }
@@ -71,7 +116,7 @@
       align-items: flex-start;
       gap: 16px;
       flex-wrap: wrap;
-      margin-bottom: 24px;
+      margin-bottom: 22px;
     }
 
     h1 {
@@ -132,8 +177,61 @@
       padding: 14px 18px;
       border-radius: 10px;
       font-size: 0.95rem;
-      margin-bottom: 30px;
+      margin-bottom: 12px;
       backdrop-filter: blur(6px);
+    }
+
+    /* Single-Line Heads-Up Log Directly Below Welcome Banner */
+    .heads-up-single {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--accent-border);
+      border-radius: 10px;
+      padding: 11px 16px;
+      margin-bottom: 28px;
+      backdrop-filter: blur(8px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .heads-up-heading {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .badge {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 3px 8px;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+
+    .badge-errata { background: rgba(244, 63, 94, 0.22); color: #fda4af; }
+    .badge-schedule { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
+    .badge-resource { background: var(--accent-soft); color: #e2e8f0; border: 1px solid var(--accent-border); }
+
+    .heads-up-line-text {
+      font-size: 0.88rem;
+      color: #e2e8f0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .heads-up-date {
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-right: 6px;
     }
 
     /* Section Headings */
@@ -194,7 +292,7 @@
       gap: 16px;
       overflow-x: auto;
       padding-bottom: 12px;
-      margin-bottom: 28px;
+      margin-bottom: 30px;
       scrollbar-width: thin;
       scrollbar-color: var(--accent) rgba(255, 255, 255, 0.06);
     }
@@ -256,60 +354,6 @@
       font-size: 0.85rem;
       color: var(--text-muted);
       margin: 0;
-    }
-
-    /* Heads-Up & Errata Log */
-    .heads-up-box {
-      background: var(--bg-card);
-      border: 1px solid var(--accent-border);
-      border-radius: 12px;
-      padding: 18px 20px;
-      margin-bottom: 32px;
-      backdrop-filter: blur(8px);
-    }
-
-    .heads-up-item {
-      display: flex;
-      align-items: flex-start;
-      gap: 12px;
-      padding: 11px 0;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-    }
-
-    .heads-up-item:first-child {
-      padding-top: 4px;
-    }
-
-    .heads-up-item:last-child {
-      border-bottom: none;
-      padding-bottom: 0;
-    }
-
-    .badge {
-      font-size: 0.7rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      padding: 3px 8px;
-      border-radius: 6px;
-      white-space: nowrap;
-      margin-top: 2px;
-    }
-
-    .badge-errata { background: rgba(244, 63, 94, 0.22); color: #fda4af; }
-    .badge-schedule { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
-    .badge-resource { background: var(--accent-soft); color: #e2e8f0; border: 1px solid var(--accent-border); }
-
-    .heads-up-text {
-      font-size: 0.9rem;
-      line-height: 1.45;
-      color: #e2e8f0;
-    }
-
-    .heads-up-date {
-      color: var(--text-muted);
-      font-weight: 600;
-      margin-right: 6px;
     }
 
     /* Quick Links Grid */
@@ -462,9 +506,67 @@
       color: #6ee7b7;
       margin-top: 10px;
     }
+
+    @media (max-width: 640px) {
+      .corner-scene {
+        width: 105px;
+        height: 126px;
+        left: 8px;
+        bottom: 6px;
+      }
+      .heads-up-heading {
+        display: none;
+      }
+    }
   </style>
 </head>
 <body>
+  <!-- Snow Layer -->
+  <div class="snow-layer" id="snow-layer" aria-hidden="true"></div>
+
+  <!-- Winter Tree & Presents in Bottom-Left Corner -->
+  <div class="corner-scene" aria-hidden="true">
+    <svg viewBox="0 0 160 190" width="100%" height="100%">
+      <!-- Soft Snow Mound -->
+      <ellipse cx="80" cy="176" rx="70" ry="11" fill="#e2e8f0" opacity="0.9" />
+
+      <!-- Tree Trunk -->
+      <rect x="72" y="132" width="16" height="22" rx="2" fill="#78350f" />
+
+      <!-- Tree Tiers -->
+      <polygon points="80,22 44,72 116,72" fill="#15803d" />
+      <polygon points="80,48 36,104 124,104" fill="#166534" />
+      <polygon points="80,78 28,136 132,136" fill="#14532d" />
+
+      <!-- Star Topper -->
+      <polygon points="80,10 83,18 92,18 85,23 88,31 80,26 72,31 75,23 68,18 77,18" fill="#fde047" />
+
+      <!-- Ornaments -->
+      <circle cx="66" cy="64" r="3.5" fill="#f43f5e" />
+      <circle cx="94" cy="60" r="3.5" fill="#38bdf8" />
+      <circle cx="56" cy="94" r="3.5" fill="#facc15" />
+      <circle cx="82" cy="88" r="3.5" fill="#fb7185" />
+      <circle cx="102" cy="96" r="3.5" fill="#c084fc" />
+      <circle cx="64" cy="124" r="3.5" fill="#38bdf8" />
+      <circle cx="96" cy="122" r="3.5" fill="#facc15" />
+
+      <!-- Present 1 (Left Red Box) -->
+      <rect x="34" y="148" width="28" height="24" rx="3" fill="#e11d48" />
+      <rect x="46" y="148" width="4" height="24" fill="#fde047" />
+      <rect x="34" y="158" width="28" height="4" fill="#fde047" />
+
+      <!-- Present 2 (Center-Right Blue Box) -->
+      <rect x="68" y="152" width="24" height="20" rx="3" fill="#2563eb" />
+      <rect x="78" y="152" width="4" height="20" fill="#f9a8d4" />
+      <rect x="68" y="160" width="24" height="4" fill="#f9a8d4" />
+
+      <!-- Present 3 (Right Gold/Amber Box) -->
+      <rect x="97" y="150" width="26" height="22" rx="3" fill="#d97706" />
+      <rect x="108" y="150" width="4" height="22" fill="#fef08a" />
+      <rect x="97" y="159" width="26" height="4" fill="#fef08a" />
+    </svg>
+  </div>
+
   <div class="container">
     <!-- Header with Theme Accent Toggle -->
     <header>
@@ -482,9 +584,16 @@
       </div>
     </header>
 
-    <!-- Main Banner -->
+    <!-- Main Welcome Banner -->
     <div class="update-banner" id="main-banner">
       Update: Welcome to the Class of 2030 Hub!
+    </div>
+
+    <!-- Single-Line Heads-Up Log Directly Below Welcome Banner -->
+    <div class="heads-up-single" id="heads-up-single">
+      <span class="heads-up-heading">Heads-Up Log:</span>
+      <span class="badge badge-errata" id="heads-up-badge">Slide Errata</span>
+      <div class="heads-up-line-text" id="heads-up-text"></div>
     </div>
 
     <!-- Exams & Due Dates -->
@@ -502,13 +611,6 @@
     </div>
 
     <div class="cards-row" id="due-dates-container"></div>
-
-    <!-- Editable Heads-Up & Errata Log -->
-    <div class="section-header">
-      <h2 class="section-title">Heads-Up &amp; Errata Log</h2>
-      <span class="scroll-hint" id="log-updated"></span>
-    </div>
-    <div class="heads-up-box" id="heads-up-container"></div>
 
     <!-- Quick Links -->
     <div class="section-header">
@@ -543,7 +645,7 @@
           </div>
         </div>
         <div class="status-msg" id="suggestion-status">
-          ✅ Opened the form! Paste your note if it didn't auto-fill.
+          ✅ Copied your note &amp; opened the Google Form in a new tab!
         </div>
       </form>
     </div>
@@ -551,10 +653,23 @@
 
   <script>
     // =========================================================================
-    // 1. EDITABLE DATA: UPDATE YOUR COUNTDOWNS, ANNOUNCEMENTS & LINKS HERE
+    // 1. EDITABLE DATA & GOOGLE SHEETS CONFIG
     // =========================================================================
 
     const BANNER_TEXT = "Update: Welcome to the Class of 2030 Hub!";
+
+    // Connected to your published Google Sheets tab (Row 1 = headers: type, label, date, text; Row 2 = announcement)
+    const HEADS_UP_SHEET_CSV_URL =
+      "https://docs.google.com/spreadsheets/d/e/2PACX-1vS2bRT4RVNbz1wKT8a-cIaUlFMSnuT1a75QKyMnSCmIxJXl-Al9Ly5yJSLm_TZM07KiWL_xeLdozuGe/pub?gid=307119834&single=true&output=csv";
+
+    // Fallback if the CSV URL is temporarily unreachable
+    // type options: "errata" | "schedule" | "resource"
+    const FALLBACK_HEADS_UP_ANNOUNCEMENT = {
+      type: "errata",
+      label: "Slide Errata",
+      date: "Dec 16",
+      text: "Carbohydrates Part 2: Slide 18 rate-limiting enzyme is phosphofructokinase-1 (PFK-1)."
+    };
 
     // category options: "prep" | "quiz" | "exam"
     // date format: "YYYY-MM-DD" (automatically calculates days left)
@@ -564,28 +679,6 @@
       { title: "B3: W3 Q2", subtitle: "PHS-103", date: "2027-01-20", category: "quiz" },
       { title: "Flipped Classroom", subtitle: "TopHat", date: "2027-01-20", category: "prep" },
       { title: "Block 3 Final Exam", subtitle: "NBME / Comprehensive", date: "2027-02-05", category: "exam" }
-    ];
-
-    // type options: "errata" | "schedule" | "resource"
-    const HEADS_UP_LOG = [
-      {
-        type: "errata",
-        label: "Slide Errata",
-        date: "Dec 16",
-        text: "Carbohydrates Part 2: Slide 18 rate-limiting enzyme is phosphofructokinase-1 (PFK-1)."
-      },
-      {
-        type: "schedule",
-        label: "Schedule",
-        date: "Dec 15",
-        text: "TopHat prep questions close at 8:00 AM sharp before the Flipped Classroom session."
-      },
-      {
-        type: "resource",
-        label: "Study Aid",
-        date: "Dec 14",
-        text: "Block 3 summary tables and Anki tag guide are uploaded in Elentra."
-      }
     ];
 
     const QUICK_LINKS = [
@@ -612,6 +705,80 @@
 
     document.getElementById("main-banner").textContent = BANNER_TEXT;
     document.getElementById("direct-form-link").href = GOOGLE_FORM_URL;
+
+    function applyHeadsUpAnnouncement(announcement) {
+      const validTypes = ["errata", "schedule", "resource"];
+      const safeType = validTypes.includes((announcement.type || "").toLowerCase().trim())
+        ? announcement.type.toLowerCase().trim()
+        : "resource";
+      const badge = document.getElementById("heads-up-badge");
+      const textEl = document.getElementById("heads-up-text");
+
+      badge.className = `badge badge-${safeType}`;
+      badge.textContent = announcement.label || "Heads-Up";
+      const datePrefix = announcement.date ? `<span class="heads-up-date">[${announcement.date}]</span>` : "";
+      textEl.innerHTML = `${datePrefix}${announcement.text || ""}`;
+    }
+
+    // Parse a CSV row handling quoted commas
+    function parseCSVLine(line) {
+      const result = [];
+      let current = "";
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            current += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === "," && !inQuotes) {
+          result.push(current.trim());
+          current = "";
+        } else {
+          current += ch;
+        }
+      }
+      result.push(current.trim());
+      return result;
+    }
+
+    async function loadHeadsUpFromSheet() {
+      applyHeadsUpAnnouncement(FALLBACK_HEADS_UP_ANNOUNCEMENT);
+      if (!HEADS_UP_SHEET_CSV_URL) return;
+
+      try {
+        const sep = HEADS_UP_SHEET_CSV_URL.includes("?") ? "&" : "?";
+        const res = await fetch(`${HEADS_UP_SHEET_CSV_URL}${sep}_t=${Date.now()}`);
+        if (!res.ok) return;
+        const csvText = await res.text();
+        const lines = csvText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        if (lines.length < 2) return;
+
+        const headers = parseCSVLine(lines[0]).map(h => h.toLowerCase());
+        const row = parseCSVLine(lines[1]);
+
+        const getCol = (name, fallbackIndex) => {
+          const idx = headers.indexOf(name);
+          return idx !== -1 && row[idx] !== undefined ? row[idx] : (row[fallbackIndex] || "");
+        };
+
+        const parsed = {
+          type: getCol("type", 0),
+          label: getCol("label", 1),
+          date: getCol("date", 2),
+          text: getCol("text", 3)
+        };
+
+        if (parsed.text) {
+          applyHeadsUpAnnouncement(parsed);
+        }
+      } catch (err) {
+        console.warn("Could not load Heads-Up sheet, using fallback:", err);
+      }
+    }
 
     // Render Due Dates with automatic day calculation
     function renderDueDates(filter = "all") {
@@ -650,22 +817,6 @@
       }).join("");
     }
 
-    // Render Heads-Up Log
-    function renderHeadsUp() {
-      const container = document.getElementById("heads-up-container");
-      if (HEADS_UP_LOG.length > 0) {
-        document.getElementById("log-updated").textContent = `Latest: ${HEADS_UP_LOG[0].date}`;
-      }
-      container.innerHTML = HEADS_UP_LOG.map(item => `
-        <div class="heads-up-item">
-          <span class="badge badge-${item.type}">${item.label}</span>
-          <div class="heads-up-text">
-            <span class="heads-up-date">[${item.date}]</span>${item.text}
-          </div>
-        </div>
-      `).join("");
-    }
-
     // Render Quick Links
     function renderQuickLinks() {
       const container = document.getElementById("quick-links-container");
@@ -676,6 +827,23 @@
           <p class="link-desc">${link.desc}</p>
         </a>
       `).join("");
+    }
+
+    // Generate Gentle Falling Snowflakes
+    function createSnow() {
+      const snowLayer = document.getElementById("snow-layer");
+      const count = 28;
+      for (let i = 0; i < count; i++) {
+        const flake = document.createElement("div");
+        flake.className = "snowflake";
+        flake.textContent = "•";
+        flake.style.left = `${Math.random() * 100}%`;
+        flake.style.fontSize = `${10 + Math.random() * 10}px`;
+        flake.style.opacity = `${0.35 + Math.random() * 0.55}`;
+        flake.style.animationDuration = `${8 + Math.random() * 10}s`;
+        flake.style.animationDelay = `${-Math.random() * 10}s`;
+        snowLayer.appendChild(flake);
+      }
     }
 
     // Filter Pill Listeners
@@ -752,8 +920,9 @@
     });
 
     // Initial Render
+    createSnow();
+    loadHeadsUpFromSheet();
     renderDueDates();
-    renderHeadsUp();
     renderQuickLinks();
   </script>
 </body>
