@@ -181,6 +181,14 @@
       });
     }
 
+    function parseSheetDate(rawValue) {
+      const clean = String(rawValue || '').trim();
+      if (!clean) return new Date(NaN);
+      const hasTime = clean.includes('T') || clean.includes(' ');
+      const isoLike = hasTime ? clean.replace(' ', 'T') : `${clean}T00:00:00`;
+      return new Date(isoLike);
+    }
+
     async function initDashboard() {
       // 1. Load Banner
       const bannerData = await fetchCSV(SHEET_URLS.banner);
@@ -204,8 +212,7 @@
       const processedCountdowns = countdowns
         .filter(c => c.Title && c.Date_ISO)
         .map(item => {
-          const cleanDate = String(item.Date_ISO).trim();
-          const parsed = new Date(cleanDate.includes('T') ? cleanDate : `${cleanDate}T00:00:00`);
+          const parsed = parseSheetDate(item.Date_ISO);
           const targetDay = new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
           const diffDays = Math.round((targetDay - startOfToday) / (1000 * 60 * 60 * 24));
           const isCompleted = diffDays < 0;
