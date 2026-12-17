@@ -389,6 +389,20 @@
       opacity: 0.55;
     }
 
+    /* Schedule items with a link are clickable */
+    a.schedule-item {
+      text-decoration: none;
+      color: inherit;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+    }
+
+    a.schedule-item:hover {
+      background: var(--surface-hover);
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
     .now-pill {
       display: inline-block;
       background: rgba(34, 197, 94, 0.2);
@@ -974,9 +988,11 @@
     }
 
     // 2. Daily schedule
-    // Schedule tab columns: Date, Schedule
+    // Schedule tab columns: Date, Schedule, Link
     // Put one day per row. In the Schedule cell, put one item per line
     // (Alt+Enter in Google Sheets on Windows, Cmd+Enter on Mac) or separate items with ;
+    // In the Link cell, put one link per line in the same order as the items.
+    // Leave a blank line for an item that has no link.
     // The same date can also appear on several rows; they are combined.
     // An item can start with a time or a time range, for example:
     //   8:00 AM - 9:00 AM Respiratory Lecture
@@ -1021,14 +1037,7 @@
       return { label: "", start: null, end: null, title: text };
     }
 
-    function splitScheduleItems(cell) {
-      return String(cell || "")
-        .split(/\r?\n|;/)
-        .map(s => s.trim())
-        .filter(Boolean);
-    }
-
-    let scheduleMap = new Map();   // "2026-12-16" -> ["8:00 AM - 9:00 AM Lecture", ...]
+    let scheduleMap = new Map();   // "2026-12-16" -> [{ text, url }, ...]
     let viewDate = startOfDay(new Date());
     let followToday = true;
 
@@ -1042,18 +1051,30 @@
           const headers = rows[0].map(normHeader);
           let iDate = findCol(headers, ["date", "day"]);
           let iSched = findCol(headers, ["schedule", "events", "agenda", "classes", "activities", "plan"]);
+          let iLink = findCol(headers, ["link", "links", "url", "linkurl", "website"]);
 
-          // Headers not recognized: assume Date, Schedule
+          // Headers not recognized: assume Date, Schedule, Link
           if (iDate < 0 || iSched < 0) {
-            console.warn("Schedule tab headers not recognized. Expected: Date, Schedule.");
+            console.warn("Schedule tab headers not recognized. Expected: Date, Schedule, Link.");
             iDate = 0;
             iSched = 1;
+            iLink = 2;
           }
 
           rows.slice(1).forEach(row => {
             const d = parseDateISOEntry(row[iDate]);
             if (!d) return;
-            const items = splitScheduleItems(row[iSched]);
+
+            // Split both cells the same way, keeping blanks so line 1 of Link matches line 1 of Schedule
+            const texts = String(row[iSched] || "").split(/\r?\n|;/).map(s => s.trim());
+            const urls = iLink >= 0
+              ? String(row[iLink] || "").split(/\r?\n|;/).map(s => s.trim())
+              : [];
+
+            const items = texts
+              .map((text, i) => ({ text, url: safeUrl(urls[i]) }))
+              .filter(it => it.text);
+
             if (!items.length) return;
             const key = dateKey(d);
             map.set(key, (map.get(key) || []).concat(items));
@@ -1090,7 +1111,10 @@
       }
       if (todayBtn) todayBtn.classList.toggle("active", isToday);
 
-      const items = (scheduleMap.get(dateKey(viewDate)) || []).map(parseScheduleItem);
+      const items = (scheduleMap.get(dateKey(viewDate)) || []).map(it => ({
+        ...parseScheduleItem(it.text),
+        url: it.url
+      }));
 
       if (items.length === 0) {
         list.innerHTML = `<div class="empty-state">Nothing scheduled for this day.</div>`;
@@ -1114,11 +1138,17 @@
           }
           if (!it.label) cls += " no-time";
 
+          // Items with a link become clickable <a> tags; others stay plain <div>s
+          const tag = it.url ? "a" : "div";
+          const linkAttrs = it.url
+            ? ` href="${escapeHTML(it.url)}" target="_blank" rel="noopener noreferrer"`
+            : "";
+
           return `
-            <div class="${cls}">
+            <${tag} class="${cls}"${linkAttrs}>
               ${it.label ? `<div class="schedule-time">${escapeHTML(it.label)}</div>` : ""}
               <div class="schedule-title">${escapeHTML(it.title)}${pill}</div>
-            </div>
+            </${tag}>
           `;
         })
         .join("");
