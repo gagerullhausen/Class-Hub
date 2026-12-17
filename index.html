@@ -496,13 +496,6 @@
       transform: translateY(-2px);
     }
 
-    .event-open {
-      font-size: 0.8rem;
-      font-weight: 600;
-      color: var(--accent);
-      margin-top: 8px;
-    }
-
     .event-category {
       font-size: 0.75rem;
       color: var(--muted);
@@ -1316,7 +1309,6 @@
           <div class="event-title">${escapeHTML(ev.title)}</div>
           ${ev.location ? `<div class="event-location">${escapeHTML(ev.location)}</div>` : ""}
           <div class="event-time">${dateFormatted} &bull; ${timeFormatted}</div>
-          ${ev.url ? `<div class="event-open">Open link &rarr;</div>` : ""}
         </${tag}>
       `;
     }
