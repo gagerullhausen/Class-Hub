@@ -1304,10 +1304,10 @@
         .filter(ev => ev.dateObj >= now)
         .sort((a, b) => a.dateObj - b.dateObj);
 
-      // Most recently completed first
+      // Oldest first, so completed cards flow into the upcoming ones in date order
       const past = filtered
         .filter(ev => ev.dateObj < now)
-        .sort((a, b) => b.dateObj - a.dateObj);
+        .sort((a, b) => a.dateObj - b.dateObj);
 
       if (countLabel) {
         countLabel.textContent = showCompleted && past.length
@@ -1323,10 +1323,9 @@
         toggleBtn.setAttribute("aria-pressed", String(showCompleted));
       }
 
-      const cards = [
-        ...upcoming.map(ev => countdownCardHTML(ev, now, false)),
-        ...(showCompleted ? past.map(ev => countdownCardHTML(ev, now, true)) : [])
-      ];
+      // One timeline, oldest to newest: completed cards first, then upcoming
+      const visible = showCompleted ? [...past, ...upcoming] : upcoming;
+      const cards = visible.map(ev => countdownCardHTML(ev, now, ev.dateObj < now));
 
       if (cards.length === 0) {
         const hint = past.length && !showCompleted
@@ -1337,6 +1336,14 @@
       }
 
       grid.innerHTML = cards.join("");
+
+      // Keep the view on the next upcoming card; completed ones are a swipe to the left
+      if (showCompleted) {
+        const firstUpcoming = grid.querySelector(".countdown-card:not(.is-past)");
+        if (firstUpcoming) {
+          grid.scrollLeft += firstUpcoming.getBoundingClientRect().left - grid.getBoundingClientRect().left;
+        }
+      }
     }
 
     // 5. Quick Links (Columns: Category, Title, URL, Description)
