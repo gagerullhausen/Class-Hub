@@ -481,6 +481,28 @@
       opacity: 0.6;
     }
 
+    /* Cards with a link are clickable */
+    a.countdown-card {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    a.countdown-card:hover {
+      background: var(--surface-hover);
+      border-color: var(--accent);
+      border-left-color: var(--tone, var(--accent));
+      transform: translateY(-2px);
+    }
+
+    .event-open {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--accent);
+      margin-top: 8px;
+    }
+
     .event-category {
       font-size: 0.75rem;
       color: var(--muted);
@@ -1141,9 +1163,10 @@
     }
 
     // 4. Exams & Due Dates
-    // Sheet columns: Category, Title, Date_ISO, Location
+    // Sheet columns: Category, Title, Date_ISO, Location, Link
     // Columns are found by header name, so the order can change. If there is no
     // Category column, the page falls back to guessing a category from the title.
+    // The Link column is optional; a card with a link opens it in a new tab when clicked.
 
     // Only used when the sheet has no Category column
     function inferCategoryLabel(title) {
@@ -1185,11 +1208,12 @@
         let iTitle = findCol(headers, ["title", "event", "name"]);
         let iDate  = findCol(headers, ["dateiso", "date", "datetime"]);
         let iLoc   = findCol(headers, ["location", "place"]);
+        let iLink  = findCol(headers, ["link", "url", "linkurl", "website"]);
 
-        // Headers not recognized: assume Category, Title, Date_ISO, Location
+        // Headers not recognized: assume Category, Title, Date_ISO, Location, Link
         if (iTitle < 0 || iDate < 0) {
-          console.warn("Countdown tab headers not recognized. Expected: Category, Title, Date_ISO, Location.");
-          iCat = 0; iTitle = 1; iDate = 2; iLoc = 3;
+          console.warn("Countdown tab headers not recognized. Expected: Category, Title, Date_ISO, Location, Link.");
+          iCat = 0; iTitle = 1; iDate = 2; iLoc = 3; iLink = 4;
         }
 
         const catMap = new Map();
@@ -1215,6 +1239,7 @@
               title,
               dateObj,
               location: iLoc >= 0 ? (row[iLoc] || "") : "",
+              url: iLink >= 0 ? safeUrl(row[iLink]) : "",
               categoryKey: key,
               categoryLabel: catMap.get(key).label
             };
@@ -1278,14 +1303,21 @@
         styleAttr = ` style="--tone: ${tone}; --tone-soft: ${soft};"`;
       }
 
+      // Cards with a link become clickable <a> tags; others stay plain <div>s
+      const tag = ev.url ? "a" : "div";
+      const linkAttrs = ev.url
+        ? ` href="${escapeHTML(ev.url)}" target="_blank" rel="noopener noreferrer"`
+        : "";
+
       return `
-        <div class="countdown-card${isPast ? " is-past" : ""}"${styleAttr}>
+        <${tag} class="countdown-card${isPast ? " is-past" : ""}"${linkAttrs}${styleAttr}>
           <div class="days-badge">${badgeText}</div>
           <div class="event-category">${escapeHTML(ev.categoryLabel)}</div>
           <div class="event-title">${escapeHTML(ev.title)}</div>
           ${ev.location ? `<div class="event-location">${escapeHTML(ev.location)}</div>` : ""}
           <div class="event-time">${dateFormatted} &bull; ${timeFormatted}</div>
-        </div>
+          ${ev.url ? `<div class="event-open">Open link &rarr;</div>` : ""}
+        </${tag}>
       `;
     }
 
