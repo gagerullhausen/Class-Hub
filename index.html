@@ -6,7 +6,7 @@
   <title>UNR Med Class of 2030 Hub</title>
   <style>
     :root {
-      --bg: #0f172a;
+      --bg: #0b1224;
       --surface: #1e293b;
       --surface-hover: #273549;
       --border: #334155;
@@ -23,20 +23,74 @@
       padding: 0;
     }
 
+    /* Winter night sky */
     html {
       background: var(--bg);
+      background-image: linear-gradient(180deg, #0a1020 0%, #10203d 55%, #1a3358 100%);
+      background-attachment: fixed;
     }
 
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
+      background: transparent;
       color: var(--text);
       line-height: 1.5;
-      padding: 24px 16px 64px;
+      padding: 24px 16px 140px;
       min-height: 100vh;
     }
 
+    /* Falling snow (drawn by the script at the bottom) */
+    #snow-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Tree with presents, bottom-right corner */
+    .xmas-corner {
+      position: fixed;
+      right: 12px;
+      bottom: 0;
+      width: clamp(100px, 15vw, 190px);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .xmas-corner svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .twinkle {
+      animation: twinkle 2.4s ease-in-out infinite;
+    }
+
+    .twinkle:nth-of-type(2n) {
+      animation-delay: 0.8s;
+    }
+
+    .twinkle:nth-of-type(3n) {
+      animation-delay: 1.5s;
+    }
+
+    @keyframes twinkle {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.25; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .twinkle {
+        animation: none;
+      }
+    }
+
     .container {
+      position: relative;
+      z-index: 1;
       max-width: 1100px;
       margin: 0 auto;
     }
@@ -273,6 +327,75 @@
   </style>
 </head>
 <body>
+  <canvas id="snow-canvas" aria-hidden="true"></canvas>
+
+  <!-- Christmas tree with presents -->
+  <div class="xmas-corner" aria-hidden="true">
+    <svg viewBox="0 0 220 260" xmlns="http://www.w3.org/2000/svg">
+      <!-- snow mound -->
+      <ellipse cx="110" cy="250" rx="104" ry="11" fill="#e2e8f0" opacity="0.92" />
+
+      <!-- trunk -->
+      <rect x="98" y="196" width="24" height="34" rx="2" fill="#7c4a2d" />
+
+      <!-- tree tiers -->
+      <polygon points="110,118 36,208 184,208" fill="#166534" />
+      <polygon points="110,68 52,152 168,152" fill="#15803d" />
+      <polygon points="110,26 66,102 154,102" fill="#16a34a" />
+
+      <!-- snow on the branches -->
+      <path d="M110 26 L95 52 Q103 58 110 50 Q117 58 125 52 Z" fill="#f8fafc" />
+      <path d="M110 68 L84 106 Q94 114 102 104 Q110 116 118 104 Q126 114 136 106 Z" fill="#f8fafc" opacity="0.95" />
+      <path d="M110 118 L72 168 Q84 178 94 166 Q102 180 110 168 Q118 180 126 166 Q136 178 148 168 Z" fill="#f8fafc" opacity="0.95" />
+
+      <!-- star -->
+      <polygon class="twinkle" points="110,5 112.9,11.95 120.46,12.6 114.76,17.55 116.47,24.9 110,21 103.53,24.9 105.24,17.55 99.54,12.6 107.06,11.95" fill="#fde047" />
+
+      <!-- ornaments -->
+      <circle cx="96" cy="84" r="4.5" fill="#ef4444" />
+      <circle cx="124" cy="92" r="4.5" fill="#fbbf24" />
+      <circle cx="84" cy="136" r="5" fill="#60a5fa" />
+      <circle cx="134" cy="132" r="5" fill="#ef4444" />
+      <circle cx="104" cy="150" r="4.5" fill="#fbbf24" />
+      <circle cx="66" cy="190" r="5" fill="#ef4444" />
+      <circle cx="154" cy="190" r="5" fill="#60a5fa" />
+      <circle cx="110" cy="188" r="5" fill="#fbbf24" />
+
+      <!-- twinkling lights -->
+      <circle class="twinkle" cx="110" cy="52" r="3" fill="#fde68a" />
+      <circle class="twinkle" cx="92" cy="110" r="3" fill="#fecaca" />
+      <circle class="twinkle" cx="128" cy="112" r="3" fill="#bae6fd" />
+      <circle class="twinkle" cx="110" cy="132" r="3" fill="#fde68a" />
+      <circle class="twinkle" cx="78" cy="166" r="3" fill="#bae6fd" />
+      <circle class="twinkle" cx="142" cy="166" r="3" fill="#fecaca" />
+      <circle class="twinkle" cx="92" cy="198" r="3" fill="#fde68a" />
+      <circle class="twinkle" cx="128" cy="198" r="3" fill="#fecaca" />
+
+      <!-- presents -->
+      <!-- red box, left -->
+      <rect x="34" y="216" width="42" height="32" rx="2" fill="#dc2626" />
+      <rect x="52" y="216" width="6" height="32" fill="#fde047" />
+      <rect x="34" y="228" width="42" height="6" fill="#fde047" />
+      <ellipse cx="49" cy="213" rx="7" ry="4.5" fill="#fde047" />
+      <ellipse cx="61" cy="213" rx="7" ry="4.5" fill="#fde047" />
+
+      <!-- blue box, right -->
+      <rect x="138" y="224" width="38" height="24" rx="2" fill="#2563eb" />
+      <rect x="154" y="224" width="6" height="24" fill="#f8fafc" />
+      <rect x="138" y="232" width="38" height="5" fill="#f8fafc" />
+      <ellipse cx="150" cy="221" rx="6" ry="4" fill="#f8fafc" />
+      <ellipse cx="162" cy="221" rx="6" ry="4" fill="#f8fafc" />
+
+      <!-- purple box, front center -->
+      <rect x="92" y="232" width="34" height="16" rx="2" fill="#9333ea" />
+      <rect x="106" y="232" width="6" height="16" fill="#fde047" />
+
+      <!-- small green box, far right -->
+      <rect x="180" y="234" width="24" height="14" rx="2" fill="#16a34a" />
+      <rect x="189" y="234" width="5" height="14" fill="#fecaca" />
+    </svg>
+  </div>
+
   <noscript>
     <div class="container">
       <div class="empty-state">This page needs JavaScript turned on to load schedules and announcements.</div>
@@ -444,8 +567,8 @@
         if (String(active).toUpperCase() === "TRUE" && message) {
           bannerEl.style.display = "block";
           bannerEl.innerHTML = href
-            ? `<strong>Update:</strong> ${escapeHTML(message)} <a href="${escapeHTML(href)}" target="_blank" rel="noopener noreferrer">${escapeHTML(linkText || "Open")} &rarr;</a>`
-            : `<strong>Update:</strong> ${escapeHTML(message)}`;
+            ? `${escapeHTML(message)} <a href="${escapeHTML(href)}" target="_blank" rel="noopener noreferrer">${escapeHTML(linkText || "Open")} &rarr;</a>`
+            : escapeHTML(message);
         } else {
           bannerEl.style.display = "none";
         }
@@ -766,7 +889,87 @@
       }
     }
 
+    // Falling snow background
+    function initSnow() {
+      const canvas = document.getElementById("snow-canvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      let w = 0;
+      let h = 0;
+      let flakes = [];
+
+      function makeFlake(anywhere) {
+        return {
+          x: Math.random() * w,
+          y: anywhere ? Math.random() * h : -10,
+          r: Math.random() * 2.4 + 0.8,
+          speed: Math.random() * 0.7 + 0.35,
+          phase: Math.random() * Math.PI * 2,
+          alpha: Math.random() * 0.4 + 0.45
+        };
+      }
+
+      function resize() {
+        const dpr = window.devicePixelRatio || 1;
+        const newW = window.innerWidth;
+        const newH = window.innerHeight;
+        const widthChanged = newW !== w;
+        w = newW;
+        h = newH;
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        // Only rebuild the flakes when the width changes (avoids a reset when mobile address bars hide)
+        if (widthChanged || flakes.length === 0) {
+          const count = Math.min(140, Math.round((w * h) / 12000));
+          flakes = Array.from({ length: count }, () => makeFlake(true));
+        }
+        draw();
+      }
+
+      function draw() {
+        ctx.clearRect(0, 0, w, h);
+        for (const f of flakes) {
+          ctx.globalAlpha = f.alpha;
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      function step() {
+        for (const f of flakes) {
+          f.y += f.speed * (0.6 + f.r / 3);
+          f.phase += 0.012;
+          f.x += Math.sin(f.phase) * 0.35;
+
+          if (f.y > h + 10) {
+            f.y = -10;
+            f.x = Math.random() * w;
+          }
+          if (f.x > w + 10) f.x = -10;
+          if (f.x < -10) f.x = w + 10;
+        }
+        draw();
+        requestAnimationFrame(step);
+      }
+
+      window.addEventListener("resize", resize);
+      resize();
+
+      // With reduced motion on, show still snow instead of animating
+      if (!reduceMotion) requestAnimationFrame(step);
+    }
+
     document.addEventListener("DOMContentLoaded", () => {
+      initSnow();
+
       // Category buttons are generated, so listen on their container
       const filterWrap = document.getElementById("category-filters");
       if (filterWrap) {
