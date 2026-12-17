@@ -15,6 +15,7 @@
       --accent: #38bdf8;
       --accent-soft: rgba(56, 189, 248, 0.14);
       --banner-bg: #1d4ed8;
+      --live: #22c55e;
     }
 
     * {
@@ -147,7 +148,8 @@
       font-weight: 600;
     }
 
-    #upcoming-count {
+    #upcoming-count,
+    #schedule-date {
       font-size: 0.85rem;
       color: var(--muted);
       margin-left: 8px;
@@ -191,6 +193,70 @@
 
     .toggle-btn {
       border-style: dashed;
+    }
+
+    /* Daily schedule */
+    #schedule-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .schedule-item {
+      display: grid;
+      grid-template-columns: 170px 1fr;
+      gap: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .schedule-item.no-time {
+      grid-template-columns: 1fr;
+    }
+
+    .schedule-time {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .schedule-title {
+      font-weight: 600;
+    }
+
+    .schedule-item.is-now {
+      border-left-color: var(--live);
+      background: rgba(34, 197, 94, 0.10);
+    }
+
+    .schedule-item.is-now .schedule-time {
+      color: var(--live);
+    }
+
+    .schedule-item.is-done {
+      opacity: 0.55;
+    }
+
+    .now-pill {
+      display: inline-block;
+      background: rgba(34, 197, 94, 0.2);
+      color: var(--live);
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+      margin-left: 8px;
+      vertical-align: middle;
+    }
+
+    @media (max-width: 520px) {
+      .schedule-item {
+        grid-template-columns: 1fr;
+        gap: 4px;
+      }
     }
 
     /* Announcements */
@@ -412,6 +478,20 @@
 
     <section>
       <div class="section-header">
+        <h2><span id="schedule-title">Today's Schedule</span> <span id="schedule-date"></span></h2>
+        <div class="filter-group">
+          <button class="filter-btn" id="schedule-prev" aria-label="Previous day">&lsaquo; Prev</button>
+          <button class="filter-btn active" id="schedule-today">Today</button>
+          <button class="filter-btn" id="schedule-next" aria-label="Next day">Next &rsaquo;</button>
+        </div>
+      </div>
+      <div id="schedule-list">
+        <div class="empty-state">Loading schedule...</div>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-header">
         <h2>Heads-Up &amp; Announcements</h2>
       </div>
       <div id="announcements-container">
@@ -458,10 +538,13 @@
     // Tab names must match the Google Sheet exactly.
     // "header" is the first column title we expect, used to catch a wrong tab name
     // (Google silently returns the first tab if a name doesn't exist).
-    // The Countdown tab has no fixed header check because its columns are found by name.
+    // The Countdown and Schedule tabs have no fixed header check because their
+    // columns are found by name.
+    // The Schedule tab uses its own published CSV link (File > Share > Publish to web).
     const SHEETS = {
       banner:        { url: sheetUrl("Banner"),        header: "active" },
       countdowns:    { url: sheetUrl("Countdown"),     header: null },
+      schedule:      { url: "https://docs.google.com/spreadsheets/d/e/2PACX-1vS2bRT4RVNbz1wKT8a-cIaUlFMSnuT1a75QKyMnSCmIxJXl-Al9Ly5yJSLm_TZM07KiWL_xeLdozuGe/pub?gid=1410549701&single=true&output=csv", header: null },
       links:         { url: sheetUrl("Links"),         header: "category" },
       announcements: { url: sheetUrl("Announcements"), header: "type" }
     };
@@ -532,7 +615,8 @@
     }
 
     async function fetchSheetRows(sheet) {
-      const res = await fetch(`${sheet.url}&_=${Date.now()}`, { cache: "no-store" });
+      const joiner = sheet.url.includes("?") ? "&" : "?";
+      const res = await fetch(`${sheet.url}${joiner}_=${Date.now()}`, { cache: "no-store" });
       if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${sheet.url}`);
       const csvText = await res.text();
       if (/^\s*<(!doctype|html)/i.test(csvText)) {
@@ -553,61 +637,9 @@
       return rows;
     }
 
-    // 1. Banner (Columns: Active, Message, Link_Text, Link_URL)
-    async function loadBanner() {
-      const bannerEl = document.getElementById("hub-banner");
-      if (!bannerEl) return;
-
-      try {
-        const rows = await fetchSheetRows(SHEETS.banner);
-        if (rows.length < 2) return;
-        const [active, message, linkText, linkUrl] = rows[1];
-        const href = safeUrl(linkUrl);
-
-        if (String(active).toUpperCase() === "TRUE" && message) {
-          bannerEl.style.display = "block";
-          bannerEl.innerHTML = href
-            ? `${escapeHTML(message)} <a href="${escapeHTML(href)}" target="_blank" rel="noopener noreferrer">${escapeHTML(linkText || "Open")} &rarr;</a>`
-            : escapeHTML(message);
-        } else {
-          bannerEl.style.display = "none";
-        }
-      } catch (err) {
-        console.error("Banner load error:", err);
-      }
-    }
-
-    // 2. Announcements (Columns: type, label, date, text)
-    async function loadAnnouncements() {
-      const container = document.getElementById("announcements-container");
-      if (!container) return;
-
-      try {
-        const rows = await fetchSheetRows(SHEETS.announcements);
-        if (rows.length < 2) {
-          container.innerHTML = `<div class="empty-state">No announcements posted yet.</div>`;
-          return;
-        }
-
-        const items = rows.slice(1).map(([type, label, date, text]) => {
-          const badge = escapeHTML((label || type || "INFO").toUpperCase());
-          const dateTag = date ? `[${escapeHTML(date.split(" ")[0])}] ` : "";
-          return `<div class="headsup-item"><span class="headsup-badge">${badge}</span> <span>${dateTag}${escapeHTML(text || "")}</span></div>`;
-        });
-
-        container.innerHTML = items.join("");
-      } catch (err) {
-        console.error("Announcements load error:", err);
-        container.innerHTML = `<div class="empty-state">Unable to load announcements from Google Sheets.</div>`;
-      }
-    }
-
-    // 3. Exams & Due Dates
-    // Sheet columns: Category, Title, Date_ISO, Location
-    // Columns are found by header name, so the order can change. If there is no
-    // Category column, the page falls back to guessing a category from the title.
-    // Dates accepted: 2026-12-18 09:00 | 2026-12-18T09:00 | 2026-12-18
-    //                 12/18/2026 9:00:00 | 12/18/2026 9:00 AM | 12/18/2026
+    // Shared date helpers
+    // Accepts: 2026-12-18 09:00 | 2026-12-18T09:00 | 2026-12-18
+    //          12/18/2026 9:00:00 | 12/18/2026 9:00 AM | 12/18/2026
     function parseDateISOEntry(dateStr) {
       if (!dateStr) return null;
       const s = dateStr.trim();
@@ -639,12 +671,18 @@
       return isNaN(fallback.getTime()) ? null : fallback;
     }
 
-    // Only used when the sheet has no Category column
-    function inferCategoryLabel(title) {
-      const t = title.toLowerCase();
-      if (t.includes("flipped") || t.includes("prep")) return "Flipped / Prep";
-      if (t.includes("quiz") || /\bq\d+\b/.test(t)) return "Quizzes";
-      return "Exams";
+    function startOfDay(d) {
+      return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    }
+
+    // "2026-12-16" style key for matching a sheet date to a calendar day
+    function dateKey(d) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    // Whole calendar days between today and the event (0 = today)
+    function calendarDaysUntil(eventDate, now) {
+      return Math.round((startOfDay(eventDate) - startOfDay(now)) / 86400000);
     }
 
     function normHeader(h) {
@@ -655,13 +693,223 @@
       return headers.findIndex(h => names.includes(h));
     }
 
-    function startOfDay(d) {
-      return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    // 1. Banner (Columns: Active, Message, Link_Text, Link_URL)
+    async function loadBanner() {
+      const bannerEl = document.getElementById("hub-banner");
+      if (!bannerEl) return;
+
+      try {
+        const rows = await fetchSheetRows(SHEETS.banner);
+        if (rows.length < 2) return;
+        const [active, message, linkText, linkUrl] = rows[1];
+        const href = safeUrl(linkUrl);
+
+        if (String(active).toUpperCase() === "TRUE" && message) {
+          bannerEl.style.display = "block";
+          bannerEl.innerHTML = href
+            ? `${escapeHTML(message)} <a href="${escapeHTML(href)}" target="_blank" rel="noopener noreferrer">${escapeHTML(linkText || "Open")} &rarr;</a>`
+            : escapeHTML(message);
+        } else {
+          bannerEl.style.display = "none";
+        }
+      } catch (err) {
+        console.error("Banner load error:", err);
+      }
     }
 
-    // Whole calendar days between today and the event (0 = today)
-    function calendarDaysUntil(eventDate, now) {
-      return Math.round((startOfDay(eventDate) - startOfDay(now)) / 86400000);
+    // 2. Daily schedule
+    // Schedule tab columns: Date, Schedule
+    // Put one day per row. In the Schedule cell, put one item per line
+    // (Alt+Enter in Google Sheets on Windows, Cmd+Enter on Mac) or separate items with ;
+    // The same date can also appear on several rows; they are combined.
+    // An item can start with a time or a time range, for example:
+    //   8:00 AM - 9:00 AM Respiratory Lecture
+    //   9:15-10:15 Small Group (Room 204)
+    const TIME_TOKEN = "(\\d{1,2})(?::(\\d{2}))?\\s*(?:([ap]m)\\b)?";
+    const RANGE_RE = new RegExp("^" + TIME_TOKEN + "\\s*(?:-|–|—|to)\\s*" + TIME_TOKEN + "\\s*[:|\\-–—]?\\s*(.*)$", "i");
+    const SINGLE_RE = new RegExp("^" + TIME_TOKEN + "\\s*[:|\\-–—]?\\s*(.*)$", "i");
+
+    // Minutes since midnight. With no AM/PM: 7-11 = AM, 12 = noon, 1-6 = PM, 13+ = 24-hour clock.
+    function minutesOf(h, m, mer) {
+      h = Number(h);
+      m = Number(m || 0);
+      if (mer) {
+        const pm = mer.toLowerCase() === "pm";
+        if (pm && h < 12) h += 12;
+        if (!pm && h === 12) h = 0;
+      } else if (h >= 1 && h <= 6) {
+        h += 12;
+      }
+      return h * 60 + m;
+    }
+
+    function parseScheduleItem(text) {
+      let m = text.match(RANGE_RE);
+      if (m && m[7] && (m[2] || m[3] || m[5] || m[6])) {
+        const endMer = m[6] || null;
+        const end = minutesOf(m[4], m[5], endMer);
+        let start = minutesOf(m[1], m[2], m[3] || endMer);
+        if (start > end) start = minutesOf(m[1], m[2], m[3]);
+        if (start <= end) {
+          const label = text.slice(0, text.length - m[7].length).replace(/[\s:|\-–—]+$/, "");
+          return { label, start, end, title: m[7] };
+        }
+      }
+
+      m = text.match(SINGLE_RE);
+      if (m && m[4] && (m[2] || m[3])) {
+        const label = text.slice(0, text.length - m[4].length).replace(/[\s:|\-–—]+$/, "");
+        return { label, start: minutesOf(m[1], m[2], m[3]), end: null, title: m[4] };
+      }
+
+      return { label: "", start: null, end: null, title: text };
+    }
+
+    function splitScheduleItems(cell) {
+      return String(cell || "")
+        .split(/\r?\n|;/)
+        .map(s => s.trim())
+        .filter(Boolean);
+    }
+
+    let scheduleMap = new Map();   // "2026-12-16" -> ["8:00 AM - 9:00 AM Lecture", ...]
+    let viewDate = startOfDay(new Date());
+    let followToday = true;
+
+    async function loadSchedule() {
+      const list = document.getElementById("schedule-list");
+      try {
+        const rows = await fetchSheetRows(SHEETS.schedule);
+        const map = new Map();
+
+        if (rows.length >= 2) {
+          const headers = rows[0].map(normHeader);
+          let iDate = findCol(headers, ["date", "day"]);
+          let iSched = findCol(headers, ["schedule", "events", "agenda", "classes", "activities", "plan"]);
+
+          // Headers not recognized: assume Date, Schedule
+          if (iDate < 0 || iSched < 0) {
+            console.warn("Schedule tab headers not recognized. Expected: Date, Schedule.");
+            iDate = 0;
+            iSched = 1;
+          }
+
+          rows.slice(1).forEach(row => {
+            const d = parseDateISOEntry(row[iDate]);
+            if (!d) return;
+            const items = splitScheduleItems(row[iSched]);
+            if (!items.length) return;
+            const key = dateKey(d);
+            map.set(key, (map.get(key) || []).concat(items));
+          });
+        }
+
+        scheduleMap = map;
+        renderSchedule();
+      } catch (err) {
+        console.error("Schedule load error:", err);
+        if (list) {
+          list.innerHTML = `<div class="empty-state">Unable to load the schedule from Google Sheets.</div>`;
+        }
+      }
+    }
+
+    function renderSchedule() {
+      const list = document.getElementById("schedule-list");
+      const dateEl = document.getElementById("schedule-date");
+      const titleEl = document.getElementById("schedule-title");
+      const todayBtn = document.getElementById("schedule-today");
+      if (!list) return;
+
+      const now = new Date();
+      const isToday = dateKey(viewDate) === dateKey(now);
+
+      if (titleEl) titleEl.textContent = isToday ? "Today's Schedule" : "Schedule";
+      if (dateEl) {
+        dateEl.textContent = viewDate.toLocaleDateString("en-US", {
+          weekday: "long",
+          month: "short",
+          day: "numeric"
+        });
+      }
+      if (todayBtn) todayBtn.classList.toggle("active", isToday);
+
+      const items = (scheduleMap.get(dateKey(viewDate)) || []).map(parseScheduleItem);
+
+      if (items.length === 0) {
+        list.innerHTML = `<div class="empty-state">Nothing scheduled for this day.</div>`;
+        return;
+      }
+
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+
+      list.innerHTML = items
+        .map(it => {
+          let cls = "schedule-item";
+          let pill = "";
+
+          if (isToday && it.start !== null && it.end !== null) {
+            if (nowMin >= it.start && nowMin < it.end) {
+              cls += " is-now";
+              pill = `<span class="now-pill">Now</span>`;
+            } else if (nowMin >= it.end) {
+              cls += " is-done";
+            }
+          }
+          if (!it.label) cls += " no-time";
+
+          return `
+            <div class="${cls}">
+              ${it.label ? `<div class="schedule-time">${escapeHTML(it.label)}</div>` : ""}
+              <div class="schedule-title">${escapeHTML(it.title)}${pill}</div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function shiftScheduleDay(delta) {
+      viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth(), viewDate.getDate() + delta);
+      followToday = dateKey(viewDate) === dateKey(new Date());
+      renderSchedule();
+    }
+
+    // 3. Announcements (Columns: type, label, date, text)
+    async function loadAnnouncements() {
+      const container = document.getElementById("announcements-container");
+      if (!container) return;
+
+      try {
+        const rows = await fetchSheetRows(SHEETS.announcements);
+        if (rows.length < 2) {
+          container.innerHTML = `<div class="empty-state">No announcements posted yet.</div>`;
+          return;
+        }
+
+        const items = rows.slice(1).map(([type, label, date, text]) => {
+          const badge = escapeHTML((label || type || "INFO").toUpperCase());
+          const dateTag = date ? `[${escapeHTML(date.split(" ")[0])}] ` : "";
+          return `<div class="headsup-item"><span class="headsup-badge">${badge}</span> <span>${dateTag}${escapeHTML(text || "")}</span></div>`;
+        });
+
+        container.innerHTML = items.join("");
+      } catch (err) {
+        console.error("Announcements load error:", err);
+        container.innerHTML = `<div class="empty-state">Unable to load announcements from Google Sheets.</div>`;
+      }
+    }
+
+    // 4. Exams & Due Dates
+    // Sheet columns: Category, Title, Date_ISO, Location
+    // Columns are found by header name, so the order can change. If there is no
+    // Category column, the page falls back to guessing a category from the title.
+
+    // Only used when the sheet has no Category column
+    function inferCategoryLabel(title) {
+      const t = title.toLowerCase();
+      if (t.includes("flipped") || t.includes("prep")) return "Flipped / Prep";
+      if (t.includes("quiz") || /\bq\d+\b/.test(t)) return "Quizzes";
+      return "Exams";
     }
 
     // Green (far away) -> yellow -> red (today)
@@ -850,7 +1098,7 @@
       grid.innerHTML = cards.join("");
     }
 
-    // 4. Quick Links (Columns: Category, Title, URL, Description)
+    // 5. Quick Links (Columns: Category, Title, URL, Description)
     async function loadLinks() {
       const grid = document.getElementById("quick-links-grid");
       if (!grid) return;
@@ -990,10 +1238,40 @@
         });
       }
 
+      // Schedule day navigation
+      const prevBtn = document.getElementById("schedule-prev");
+      const nextBtn = document.getElementById("schedule-next");
+      const todayBtn = document.getElementById("schedule-today");
+      if (prevBtn) prevBtn.addEventListener("click", () => shiftScheduleDay(-1));
+      if (nextBtn) nextBtn.addEventListener("click", () => shiftScheduleDay(1));
+      if (todayBtn) {
+        todayBtn.addEventListener("click", () => {
+          viewDate = startOfDay(new Date());
+          followToday = true;
+          renderSchedule();
+        });
+      }
+
       loadBanner();
+      loadSchedule();
       loadAnnouncements();
       loadCountdowns();
       loadLinks();
+
+      // If the page stays open: refresh the "Now" highlight every minute,
+      // and switch to the new day (and reload the schedule) at midnight.
+      let lastDayKey = dateKey(new Date());
+      setInterval(() => {
+        const todayKey = dateKey(new Date());
+        if (todayKey !== lastDayKey) {
+          lastDayKey = todayKey;
+          if (followToday) viewDate = startOfDay(new Date());
+          if (allEvents.length) renderCountdowns();
+          loadSchedule();
+        } else {
+          renderSchedule();
+        }
+      }, 60000);
     });
   </script>
 </body>
